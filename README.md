@@ -2,7 +2,22 @@
 
 把 B站、YouTube、抖音或白名单本地视频转成课程转写、结构化笔记和知识点。
 
-## 快速启动
+## ⚡ 一键部署（推荐）
+
+Windows 双击 `setup.bat`，自动完成：
+- ✅ 检测/安装 Python 3.10
+- ✅ 检测/安装 ffmpeg
+- ✅ 安装依赖
+- ⚙️ 引导填写 API Key
+- 🚀 启动服务
+
+```
+git clone https://github.com/qq1943186180/taobao-course-analyzer.git
+cd taobao-course-analyzer
+setup.bat
+```
+
+## 手动启动
 
 1. 安装 Python 依赖：
    ```powershell
@@ -20,10 +35,10 @@
 
 环境变量优先于 `config.json`。建议真实密钥只放在 `.env` 或系统环境变量里，不要写入仓库。
 
-- `HOST` 默认 `127.0.0.1`
+- `HOST` 默认 `127.0.0.1`（云服务器设为 `0.0.0.0`）
 - `PORT` 默认 `5001`
 - `OUTPUT_DIR` 默认使用 `config.json` 或本目录 `output`
-- `MAX_CONCURRENT` 默认 `2`
+- `MAX_CONCURRENT` 默认 `3`
 - `ALLOW_LOCAL_FILES` 默认 `0`
 - `LOCAL_VIDEO_DIRS` 本地视频白名单目录，多个目录用逗号分隔
 - `ASR_SILICONFLOW_KEYS`、`ASR_MIMO_KEYS` 多个 key 用逗号分隔
@@ -38,7 +53,7 @@
 
 ## 安全默认值
 
-服务默认只监听 `127.0.0.1`。如果要开放到局域网，先明确设置 `HOST`，并确认输出目录、导入接口和本地文件白名单符合你的使用场景。
+服务默认只监听 `127.0.0.1`。如果要开放到局域网或云服务器，设置 `HOST=0.0.0.0`。
 
 本地文件输入默认关闭。需要分析本机视频时，设置：
 
