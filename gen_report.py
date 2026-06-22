@@ -1,8 +1,11 @@
 #!/usr/bin/env python
 # -*- coding: utf-8 -*-
 import json
+import os
 
-with open(r'C:\Users\19431\workspace\taobao-course-analyzer\all_summaries_27.json', 'r', encoding='utf-8') as f:
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+with open(r'all_summaries_27.json', 'r', encoding='utf-8') as f:
     data = json.load(f)
 
 groups = {
@@ -115,13 +118,13 @@ report.append('---')
 report.append('')
 report.append('## 文件位置')
 report.append('')
-report.append('- 每集详细MD和JSON文件：`F:\\taobao-course-output\\` 目录')
-report.append('- 已完成集数的输出文件位于：`C:\\Users\\19431\\workspace\\taobao-course-analyzer\\data\\output\\`')
-report.append('- 汇总JSON：`C:\\Users\\19431\\workspace\\taobao-course-analyzer\\all_summaries_27.json`')
+report.append('- 每集详细MD和JSON文件：output目录')
+report.append('- 已完成集数的输出文件位于：`./data/output/`')
+report.append('- 汇总JSON：`./all_summaries_27.json`')
 
 output = '\n'.join(report)
 
-with open(r'C:\Users\19431\workspace\taobao-course-analyzer\learning_notes_27.md', 'w', encoding='utf-8') as f:
+with open(r'learning_notes_27.md', 'w', encoding='utf-8') as f:
     f.write(output)
 
 print(f'Report: {len(output)} chars, {len(report)} lines')

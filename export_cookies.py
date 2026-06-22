@@ -5,7 +5,7 @@ import sqlite3
 import shutil
 import os
 
-SRC = "C:/Users/19431/AppData/Roaming/bilisum-desktop/Network/Cookies"
+SRC = os.path.join(os.environ.get("APPDATA", ""), "bilisum-desktop", "Network", "Cookies")
 DST = "cookies_tmp.db"
 OUTPUT = "cookies.txt"
 

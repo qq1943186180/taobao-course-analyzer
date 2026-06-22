@@ -23,7 +23,7 @@
     "model": "mimo-v2.5-pro",
     "chunk_target_chars": 2200
   },
-  "output_dir": "F:/taobao-course-output",
+  "output_dir": "./output",
   "language": "zh",
   "max_concurrent": 2
 }
