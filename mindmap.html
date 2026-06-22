@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>淘宝电商知识图谱 - 1702个知识点</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { 
+  font-family: -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  background: linear-gradient(135deg, #0a0a2e 0%, #1a1a4e 50%, #0d0d3d 100%);
+  color: #e0e0e0; min-height: 100vh; padding: 30px;
+}
+.header { text-align: center; margin-bottom: 40px; }
+.header h1 { 
+  font-size: 32px; color: #fff; 
+  background: linear-gradient(90deg, #00d4ff, #7b2ff7, #ff6bcb);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+  margin-bottom: 10px;
+}
+.header .stats { color: #8888aa; font-size: 14px; }
+.header .stats span { color: #00d4ff; font-weight: bold; }
+
+/* 中心节点 */
+.center-node {
+  width: 200px; height: 200px; margin: 0 auto 40px;
+  background: radial-gradient(circle, #1a1a5e, #0a0a3e);
+  border: 3px solid #7b2ff7; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  flex-direction: column; box-shadow: 0 0 40px rgba(123,47,247,0.3);
+  position: relative;
+}
+.center-node .num { font-size: 48px; color: #00d4ff; font-weight: bold; }
+.center-node .label { font-size: 14px; color: #aaa; }
+
+/* 分类网格 */
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 20px; max-width: 1400px; margin: 0 auto; }
+
+.category {
+  background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 16px; padding: 24px; position: relative; overflow: hidden;
+  transition: all 0.3s;
+}
+.category:hover { 
+  background: rgba(255,255,255,0.06); 
+  border-color: var(--accent); 
+  transform: translateY(-2px);
+  box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+}
+.category::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+  background: linear-gradient(90deg, var(--accent), transparent);
+}
+
+.cat-header { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+.cat-icon { 
+  width: 40px; height: 40px; border-radius: 12px; 
+  display: flex; align-items: center; justify-content: center;
+  font-size: 20px; background: var(--accent-bg);
+}
+.cat-title { font-size: 18px; font-weight: 600; color: #fff; }
+.cat-count { 
+  font-size: 12px; color: var(--accent); background: var(--accent-bg);
+  padding: 2px 8px; border-radius: 10px; margin-left: auto;
+}
+
+.points { list-style: none; }
+.points li {
+  font-size: 13px; color: #b0b0cc; line-height: 1.6;
+  padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.03);
+  position: relative; padding-left: 16px;
+}
+.points li::before {
+  content: '▸'; position: absolute; left: 0; color: var(--accent); font-size: 10px; top: 8px;
+}
+.points li:last-child { border-bottom: none; }
+.points .more { color: #666; font-style: italic; font-size: 12px; }
+
+/* 颜色方案 */
+.cat-1 { --accent: #00d4ff; --accent-bg: rgba(0,212,255,0.1); }
+.cat-2 { --accent: #7b2ff7; --accent-bg: rgba(123,47,247,0.1); }
+.cat-3 { --accent: #ff6bcb; --accent-bg: rgba(255,107,203,0.1); }
+.cat-4 { --accent: #ffb347; --accent-bg: rgba(255,179,71,0.1); }
+.cat-5 { --accent: #4ade80; --accent-bg: rgba(74,222,128,0.1); }
+.cat-6 { --accent: #f87171; --accent-bg: rgba(248,113,113,0.1); }
+.cat-7 { --accent: #a78bfa; --accent-bg: rgba(167,139,250,0.1); }
+.cat-8 { --accent: #38bdf8; --accent-bg: rgba(56,189,248,0.1); }
+.cat-9 { --accent: #fbbf24; --accent-bg: rgba(251,191,36,0.1); }
+.cat-10 { --accent: #34d399; --accent-bg: rgba(52,211,153,0.1); }
+.cat-11 { --accent: #fb923c; --accent-bg: rgba(251,146,60,0.1); }
+.cat-12 { --accent: #e879f9; --accent-bg: rgba(232,121,249,0.1); }
+.cat-13 { --accent: #22d3ee; --accent-bg: rgba(34,211,238,0.1); }
+
+.footer { text-align: center; margin-top: 40px; color: #555; font-size: 12px; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🧠 淘宝电商知识图谱</h1>
+  <div class="stats">
+    来源：<span>100+课程</span> | 知识点：<span>1702条</span> | 分类：<span>13大领域</span> | 更新：2026-06-18
+  </div>
+</div>
+
+<div class="center-node">
+  <div class="num">1702</div>
+  <div class="label">知识点总量</div>
+</div>
+
+<div class="grid">
+
+<div class="category cat-1">
+  <div class="cat-header">
+    <div class="cat-icon">🏪</div>
+    <div class="cat-title">平台选择与对比</div>
+    <div class="cat-count">398条</div>
+  </div>
+  <ul class="points">
+    <li>淘宝千人千面机制避免价格战，包容性强，适合一件代发小卖家卖中端产品</li>
+    <li>拼多多适合厂家控制成本，一件代发小卖家缺乏价格优势，不建议进入</li>
+    <li>抖音带货属兴趣电商，适合自带流量团队；抖音小店价格战激烈</li>
+    <li>天猫京东门槛高，需强大资金实力和供应链，不适合新手</li>
+    <li>亚马逊成本高（月租$40+8-15%佣金），封店风险大，不适合新手</li>
+    <li>虾皮需批量开店走低价路线，成本高风险大，不适合小卖家</li>
+    <li>小红书依赖自媒体运营，主要优势在穿搭美妆类目</li>
+    <li class="more">...共398条平台分析</li>
+  </ul>
+</div>
+
+<div class="category cat-2">
+  <div class="cat-header">
+    <div class="cat-icon">📝</div>
+    <div class="cat-title">标题优化</div>
+    <div class="cat-count">226条</div>
+  </div>
+  <ul class="points">
+    <li>标题公式：大词+精准词+长尾词，覆盖核心流量入口</li>
+    <li>安全修改标题：通过生意参谋品类罗盘→商品三六零→标题优化功能</li>
+    <li>新品期可自由修改标题；老链接有搜索权重需谨慎操作</li>
+    <li>流量>500/天查看7天数据；≤500/天查看30天数据</li>
+    <li>核心词选择：综合分×相关度最高，自动过滤品牌词和禁用词</li>
+    <li class="more">...共226条标题技巧</li>
+  </ul>
+</div>
+
+<div class="category cat-3">
+  <div class="cat-header">
+    <div class="cat-icon">💰</div>
+    <div class="cat-title">付费推广（直通车/引力魔方）</div>
+    <div class="cat-count">168条</div>
+  </div>
+  <ul class="points">
+    <li>阶梯式推广：小预算测数据→逐步加量→精准放量</li>
+    <li>初期直通车测图测款为主，数据稳定后引力魔方放大人群</li>
+    <li>ROI健康值>2，计算公式：（收益-成本）/成本</li>
+    <li>不优化产品内功就开车=浪费钱</li>
+    <li>新品期勿冲销量，应先测款避免资源错配</li>
+    <li class="more">...共168条推广策略</li>
+  </ul>
+</div>
+
+<div class="category cat-4">
+  <div class="cat-header">
+    <div class="cat-icon">📊</div>
+    <div class="cat-title">数据分析与工具</div>
+    <div class="cat-count">131条</div>
+  </div>
+  <ul class="points">
+    <li>生意参谋用于分析流量来源和商品效果</li>
+    <li>对手透视工具监控竞争店铺数据</li>
+    <li>根据日均搜索流量选择数据查看周期</li>
+    <li>优化前判断链接状态：有搜索权重的老产品必须谨慎</li>
+    <li>手淘搜索、效果广告、推荐流量是主要来源</li>
+    <li class="more">...共131条数据分析</li>
+  </ul>
+</div>
+
+<div class="category cat-5">
+  <div class="cat-header">
+    <div class="cat-icon">🎯</div>
+    <div class="cat-title">选品与类目</div>
+    <div class="cat-count">100条</div>
+  </div>
+  <ul class="points">
+    <li>优先选大类目（按销量排序靠前），市场大流量多易出单</li>
+    <li>优先非标品（服饰、饰品），价格不透明避免价格战</li>
+    <li>聚焦细分类目，小卖家全店专注单一产品</li>
+    <li>拿货价格应低于500元以降低风险</li>
+    <li>确定主推款：分析行业前100名热销属性共性</li>
+    <li>避免小类目/冷门类目，市场小易被垄断</li>
+    <li class="more">...共100条选品策略</li>
+  </ul>
+</div>
+
+<div class="category cat-6">
+  <div class="cat-header">
+    <div class="cat-icon">🖼️</div>
+    <div class="cat-title">主图与视觉</div>
+    <div class="cat-count">89条</div>
+  </div>
+  <ul class="points">
+    <li>持续优化主图与详情页，通过A/B测试提升点击率与转化率</li>
+    <li>跳失率越低越好，需优化详情页丰富度、主图吸引力</li>
+    <li>主图决定点击率，详情页决定转化率</li>
+    <li>主图需突出卖点差异化，避免与竞品雷同</li>
+    <li class="more">...共89条视觉设计</li>
+  </ul>
+</div>
+
+<div class="category cat-7">
+  <div class="cat-header">
+    <div class="cat-icon">📦</div>
+    <div class="cat-title">货源与供应链</div>
+    <div class="cat-count">63条</div>
+  </div>
+  <ul class="points">
+    <li>有自家/周边货源优先；无货源选一件代发模式</li>
+    <li>无货源模式：不囤货，供应商直接发货，降低资金压力</li>
+    <li>主推款建议购买实物检查质量，拍照拍视频</li>
+    <li>1688找供应商要注意认证步骤不能跳过</li>
+    <li class="more">...共63条供应链管理</li>
+  </ul>
+</div>
+
+<div class="category cat-8">
+  <div class="cat-header">
+    <div class="cat-icon">📄</div>
+    <div class="cat-title">详情页优化</div>
+    <div class="cat-count">55条</div>
+  </div>
+  <ul class="points">
+    <li>详情页添加买家秀和视频，提升信任感</li>
+    <li>设置限时折扣和优惠券，刺激即时购买</li>
+    <li>转化率行业平均约5%，是评估运营效果关键指标</li>
+    <li>平均停留时长越长越好，受详情页丰富度影响</li>
+    <li class="more">...共55条详情页技巧</li>
+  </ul>
+</div>
+
+<div class="category cat-9">
+  <div class="cat-header">
+    <div class="cat-icon">🛎️</div>
+    <div class="cat-title">客服与售后</div>
+    <div class="cat-count">53条</div>
+  </div>
+  <ul class="points">
+    <li>GMV含退款金额，GSV去除退款更真实</li>
+    <li>退货后仅承担运费成本，主推款建议买实物检查</li>
+    <li>连带率提升：少量操作一件多拍提升客单价</li>
+    <li class="more">...共53条客服售后</li>
+  </ul>
+</div>
+
+<div class="category cat-10">
+  <div class="cat-header">
+    <div class="cat-icon">🚀</div>
+    <div class="cat-title">新店起店策略</div>
+    <div class="cat-count">22条</div>
+  </div>
+  <ul class="points">
+    <li>核心目标：完成从0到1的初始数据积累</li>
+    <li>每天上架一款，SKU库存设30，新品24小时内破零</li>
+    <li>动销率保持80%以上，28天无销量产品分七天下架删除</li>
+    <li>积极参与天天特卖、淘抢购等官方活动</li>
+    <li class="more">...共22条起店策略</li>
+  </ul>
+</div>
+
+<div class="category cat-11">
+  <div class="cat-header">
+    <div class="cat-icon">⚠️</div>
+    <div class="cat-title">避坑与风险</div>
+    <div class="cat-count">29条</div>
+  </div>
+  <ul class="points">
+    <li>避免刷单和虚假宣传，以免店铺降权</li>
+    <li>注意广告法极限词，防止违规罚款</li>
+    <li>切忌盲目跟风爆款，需基于自身资源与数据判断</li>
+    <li>避免一次性大批量上架，应精细化分批运营</li>
+    <li class="more">...共29条避坑指南</li>
+  </ul>
+</div>
+
+<div class="category cat-12">
+  <div class="cat-header">
+    <div class="cat-icon">📹</div>
+    <div class="cat-title">直播与短视频</div>
+    <div class="cat-count">27条</div>
+  </div>
+  <ul class="points">
+    <li>开通千牛后台短视频引流、淘金币和商品素材</li>
+    <li>内容板块：坚持做订阅、逛逛视频和粉丝管理</li>
+    <li>内容与粉丝相互促进以获取推荐流量</li>
+    <li class="more">...共27条内容运营</li>
+  </ul>
+</div>
+
+<div class="category cat-13">
+  <div class="cat-header">
+    <div class="cat-icon">📖</div>
+    <div class="cat-title">电商术语库</div>
+    <div class="cat-count">751条</div>
+  </div>
+  <ul class="points">
+    <li><b>千人千面</b>：淘宝个性化推荐机制，根据用户偏好展示不同商品</li>
+    <li><b>自然流量</b>：不通过付费广告，由平台算法免费分配的流量</li>
+    <li><b>无货源模式</b>：不囤货，通过代销或一件代发经营</li>
+    <li><b>ROI</b>：投资回报率，健康值>2</li>
+    <li><b>跳失率</b>：用户访问后直接离开的比例，越低越好</li>
+    <li><b>转化率</b>：访客中完成购买的比例，行业平均约5%</li>
+    <li class="more">...共751条术语解释</li>
+  </ul>
+</div>
+
+</div>
+
+<div class="footer">
+  🦊 Hermes Agent · 课程分析器自动生成 · 100+淘宝/电商课程 · 1702个知识点 · 2026-06-18
+</div>
+
+</body>
+</html>

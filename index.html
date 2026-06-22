@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>淘宝课程分析器</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#f3f3f8;--bg2:#fff;--bg3:rgba(0,0,0,.025);--bg4:rgba(0,0,0,.05);
+  --text:#1a1a2e;--text2:#5a5a72;--text3:#9a9ab0;
+  --accent:#7c6cf0;--accent2:#6354d0;--accent3:#8b7cf0;--pink:#ec4899;
+  --green:#10b981;--yellow:#d97706;--red:#ef4444;
+  --border:rgba(0,0,0,.06);--r:12px;
+  --rose-2:rgba(239,68,68,.04);--rose:#ef4444;
+  --gold-2:rgba(217,119,6,.04);--gold:#d97706;
+}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;min-height:100vh;line-height:1.6}
+a{color:var(--accent);text-decoration:none;transition:.2s}
+a:hover{color:var(--accent2)}
+::-webkit-scrollbar{width:5px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:rgba(0,0,0,.1);border-radius:3px}
+
+/* 顶栏 */
+.header{background:rgba(243,243,248,.82);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-bottom:1px solid var(--border);padding:0 28px;display:flex;align-items:center;gap:16px;height:52px}
+.logo{font-size:15px;font-weight:700;letter-spacing:-.2px}
+.logo span{background:linear-gradient(135deg,var(--accent),var(--pink));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.logo-sub{color:var(--text3);font-size:11px;margin-top:1px;font-weight:500}
+
+/* 主体 */
+.main{max-width:900px;margin:0 auto;padding:24px 24px 48px}
+
+/* 输入卡片 */
+.input-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:20px;margin-bottom:16px;box-shadow:0 1px 3px rgba(0,0,0,.04),0 4px 16px rgba(0,0,0,.03);position:relative;overflow:hidden}
+.input-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--accent),var(--pink),var(--accent));border-radius:var(--r) var(--r) 0 0}
+.input-card:hover{border-color:rgba(124,108,240,.12)}
+.input-card h2{font-size:14px;margin-bottom:12px;display:flex;align-items:center;gap:8px;font-weight:600}
+.input-row{display:flex;gap:8px;margin-bottom:8px}
+.input-row input{flex:1;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:9px 14px;color:var(--text);font-size:13px;outline:none;transition:.2s}
+.input-row input:focus{border-color:var(--accent);box-shadow:0 0 0 2px rgba(124,108,240,.1)}
+.input-row input::placeholder{color:var(--text3)}
+.btn{background:var(--accent);color:#fff;border:none;border-radius:8px;padding:9px 20px;font-size:12.5px;font-weight:600;cursor:pointer;transition:.2s;white-space:nowrap}
+.btn:hover{background:#6b5bd8;box-shadow:0 4px 14px rgba(124,108,240,.25)}
+.btn:disabled{opacity:.35;cursor:not-allowed;box-shadow:none}
+.btn-outline{background:transparent;border:1px solid var(--border);color:var(--text2)}
+.btn-outline:hover{border-color:var(--accent);color:var(--accent)}
+.hint{color:var(--text3);font-size:11px;margin-top:4px}
+
+/* 快捷链接 */
+.examples{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
+.example-chip{background:var(--bg3);border:1px solid var(--border);border-radius:14px;padding:3px 10px;font-size:11px;color:var(--text3);cursor:pointer;transition:.2s}
+.example-chip:hover{border-color:var(--accent);color:var(--accent)}
+
+/* 任务卡片 */
+.task-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:20px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.04),0 4px 16px rgba(0,0,0,.03);animation:fadeUp .25s ease;position:relative;overflow:hidden}
+.task-card:hover{border-color:rgba(124,108,240,.12)}
+@keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.task-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px}
+.task-title{font-size:16px;font-weight:600}
+.task-time{color:var(--text3);font-size:12px}
+
+/* 进度条 */
+.progress-bar{background:rgba(0,0,0,.04);border-radius:3px;height:4px;margin-bottom:12px;overflow:hidden}
+.progress-fill{height:100%;border-radius:3px;transition:width .5s ease;background:linear-gradient(90deg,var(--accent),var(--accent3))}
+.progress-fill.done{background:linear-gradient(90deg,var(--green),#6ee7b7)}
+.progress-fill.error{background:linear-gradient(90deg,var(--red),var(--pink))}
+
+/* 阶段 */
+.stages{display:flex;gap:5px;margin-bottom:12px;flex-wrap:wrap}
+.stage{display:flex;align-items:center;gap:4px;padding:4px 10px;border-radius:14px;font-size:11px;background:rgba(0,0,0,.03);color:var(--text3);transition:.3s;font-weight:500}
+.stage.active{background:var(--accent);color:#fff;animation:pulse 1.5s infinite;box-shadow:0 1px 6px rgba(124,108,240,.2)}
+.stage.done{background:rgba(16,185,129,.06);color:var(--green)}
+.stage.error{background:rgba(239,68,68,.06);color:var(--red)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.6}}
+.stage-icon{font-size:12px}
+
+/* 结果 */
+.result-section{margin-top:14px}
+.result-section h3{font-size:13px;margin-bottom:8px;color:var(--accent);display:flex;align-items:center;gap:6px;font-weight:600}
+.overview{background:var(--bg3);border-radius:8px;padding:12px 14px;line-height:1.8;color:var(--text2);font-size:13px;margin-bottom:12px}
+.points{list-style:none;counter-reset:point}
+.points li{counter-increment:point;padding:8px 10px 8px 36px;background:var(--bg3);border-radius:8px;margin-bottom:4px;font-size:12.5px;line-height:1.7;color:var(--text2);position:relative}
+.points li::before{content:counter(point);position:absolute;left:10px;top:8px;background:var(--accent);color:#fff;width:18px;height:18px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700}
+.chapter{background:var(--bg3);border-radius:8px;padding:12px 14px;margin-bottom:4px}
+.chapter-title{font-size:13px;font-weight:600;margin-bottom:4px;display:flex;align-items:center;gap:6px}
+.chapter-time{color:var(--accent);font-size:10px;background:rgba(124,108,240,.06);padding:2px 6px;border-radius:8px;font-weight:500}
+.chapter-summary{font-size:12.5px;color:var(--text2);line-height:1.7}
+.action-items{list-style:none}
+.action-items li{padding:8px 10px 8px 28px;background:var(--bg3);border-radius:8px;margin-bottom:4px;font-size:12.5px;color:var(--text2);position:relative}
+.action-items li::before{content:"✦";position:absolute;left:10px;color:var(--green)}
+.terms-table{width:100%;border-collapse:collapse;font-size:12.5px}
+.terms-table th{text-align:left;padding:6px 10px;background:var(--bg3);color:var(--text2);font-weight:600}
+.terms-table td{padding:6px 10px;border-bottom:1px solid var(--border);color:var(--text2)}
+
+/* 转写 */
+.transcript-toggle{background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:9px 14px;cursor:pointer;font-size:12px;color:var(--text2);width:100%;text-align:left;transition:.2s}
+.transcript-toggle:hover{border-color:var(--accent)}
+.transcript-content{background:var(--bg3);border-radius:0 0 8px 8px;padding:14px;font-size:12.5px;line-height:1.9;color:var(--text3);max-height:400px;overflow-y:auto;display:none;margin-top:-4px}
+.transcript-content.show{display:block}
+
+/* 操作 */
+.actions{display:flex;gap:6px;margin-top:12px;flex-wrap:wrap}
+
+/* 统计 */
+.stats{display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.stat{background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:8px 14px;text-align:center;min-width:80px}
+.stat-value{font-size:16px;font-weight:800;color:var(--accent)}
+.stat-label{font-size:10px;color:var(--text3);margin-top:1px;font-weight:500}
+
+/* 空状态 */
+.empty{text-align:center;padding:40px 20px;color:var(--text3)}
+.empty-icon{font-size:32px;margin-bottom:10px;opacity:.5}
+.empty-text{font-size:13px}
+
+/* 提示 */
+.toast{position:fixed;top:16px;right:16px;background:rgba(255,255,255,.92);backdrop-filter:blur(16px);border:1px solid var(--border);border-radius:8px;padding:10px 18px;font-size:12.5px;z-index:999;animation:slideIn .25s;box-shadow:0 4px 20px rgba(0,0,0,.08)}
+@keyframes slideIn{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:none}}
+.toast.error{border-color:rgba(239,68,68,.2);color:var(--red)}
+.toast.success{border-color:rgba(16,185,129,.2);color:var(--green)}
+
+/* 重试 */
+.retry-btn{background:var(--gold-2);color:var(--gold);border:1px solid rgba(217,119,6,.12);border-radius:6px;padding:6px 14px;cursor:pointer;font-weight:600;font-size:12px;transition:.2s}
+.retry-btn:hover{background:rgba(217,119,6,.08)}
+
+/* 错误 */
+.error-card{background:var(--rose-2);border:1px solid rgba(239,68,68,.1);border-radius:8px;padding:10px;color:var(--rose);margin-bottom:8px;font-size:12px;line-height:1.7;word-break:break-all}
+.error-card strong{display:block;margin-bottom:3px;font-size:13px}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <div class="logo"><span>Course</span>Analyzer</div>
+    <div class="logo-sub">Video → Transcript → Structured Notes</div>
+  </div>
+  <div style="margin-left:auto;display:flex;gap:16px;font-size:12.5px">
+    <a href="/dashboard">📊 数据面板</a>
+    <a href="/settings">⚙️ 设置</a>
+  </div>
+</div>
+
+<div class="main">
+  <!-- Input -->
+  <div class="input-card">
+    <h2>📹 分析视频</h2>
+    <div class="input-row">
+      <input type="text" id="sourceInput" placeholder="粘贴B站/YouTube/抖音链接，或输入本地视频路径..." />
+      <button class="btn" id="analyzeBtn" onclick="startAnalyze()">开始分析</button>
+    </div>
+    <div class="input-row">
+      <input type="text" id="titleInput" placeholder="自定义标题（可选）" style="flex:1" />
+    </div>
+    <div class="hint">支持：B站视频链接、YouTube链接、抖音链接、本地视频文件路径（mp4/mkv/avi）</div>
+    <div class="examples">
+      <span class="example-chip" onclick="fillExample('https://www.bilibili.com/video/BV1dxVr6CEkz')">📺 淘宝开店全攻略</span>
+      <span class="example-chip" onclick="fillExample('https://www.bilibili.com/video/BV1W44y1T7NX')">🎵 测试视频</span>
+      <span class="example-chip" onclick="fillExample('https://www.douyin.com/video/7123456789012345678')">📱 抖音视频示例</span>
+    </div>
+  </div>
+
+  <!-- Tasks -->
+  <div id="taskList"></div>
+
+  <!-- Empty State -->
+  <div class="empty" id="emptyState">
+    <div class="empty-icon">🎓</div>
+    <div class="empty-text">粘贴视频链接，一键生成结构化课程笔记</div>
+  </div>
+</div>
+
+<script>
+const API = '';
+let pollTimers = {};
+let pollFailCounts = {};
+
+function fillExample(url) {
+  document.getElementById('sourceInput').value = url;
+  document.getElementById('sourceInput').focus();
+}
+
+// --- localStorage persistence ---
+function saveTasks() {
+  const list = document.getElementById('taskList');
+  const cards = list.querySelectorAll('.task-card');
+  const tasks = [];
+  cards.forEach(card => {
+    const taskId = card.id.replace('task-', '');
+    // Store minimal data for restoration
+    const title = card.querySelector('.task-title')?.textContent || '';
+    tasks.push({ task_id: taskId, title });
+  });
+  localStorage.setItem('tasks', JSON.stringify(tasks));
+}
+
+function loadTasks() {
+  try {
+    const raw = localStorage.getItem('tasks');
+    if (!raw) return;
+    const tasks = JSON.parse(raw);
+    if (!Array.isArray(tasks) || tasks.length === 0) return;
+    document.getElementById('emptyState').style.display = 'none';
+    tasks.forEach(t => {
+      if (!t.task_id) return;
+      // Render placeholder and start polling
+      renderTask(t.task_id, {
+        task_id: t.task_id,
+        source: '',
+        title: t.title || '加载中...',
+        stage: 'queued',
+        message: '正在获取状态...'
+      });
+      pollTask(t.task_id);
+    });
+  } catch(e) { /* ignore corrupt data */ }
+}
+
+// --- Toast ---
+function toast(msg, type='') {
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.textContent = msg;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 3000);
+}
+
+// --- Escape HTML ---
+function esc(s) { return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>'); }
+
+// --- Start Analysis ---
+async function startAnalyze() {
+  const source = document.getElementById('sourceInput').value.trim();
+  const title = document.getElementById('titleInput').value.trim();
+  if (!source) return toast('请输入视频链接', 'error');
+
+  const btn = document.getElementById('analyzeBtn');
+  btn.disabled = true;
+  btn.textContent = '提交中...';
+
+  try {
+    const resp = await fetch(`${API}/api/analyze`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({source, title: title || undefined})
+    });
+    const data = await resp.json();
+    if (data.error) throw new Error(data.error);
+
+    document.getElementById('sourceInput').value = '';
+    document.getElementById('titleInput').value = '';
+    document.getElementById('emptyState').style.display = 'none';
+
+    renderTask(data.task_id, {
+      task_id: data.task_id,
+      source,
+      title: title || '分析中...',
+      stage: 'queued',
+      message: '排队中...'
+    });
+    pollTask(data.task_id);
+    saveTasks();
+    toast('任务已提交！', 'success');
+  } catch(e) {
+    toast(e.message, 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '开始分析';
+  }
+}
+
+// --- Retry Task ---
+async function retryTask(taskId) {
+  try {
+    const resp = await fetch(`${API}/api/retry/${taskId}`, { method: 'POST' });
+    const data = await resp.json();
+    if (resp.ok) {
+      toast(`已提交重试 (${data.retry_num}/${data.max_retries})`, 'success');
+      // Reset poll fail count and start polling
+      pollFailCounts[taskId] = 0;
+      pollTask(taskId);
+    } else {
+      toast(data.error || '重试失败', 'error');
+    }
+  } catch (e) {
+    toast('网络错误', 'error');
+  }
+}
+
+// --- Show Connection Error ---
+function showConnectionError(taskId) {
+  const card = document.getElementById(`task-${taskId}`);
+  if (!card) return;
+  // Check if connection error already shown
+  if (card.querySelector('.connection-error')) return;
+  const div = document.createElement('div');
+  div.className = 'error-card connection-error';
+  div.innerHTML = '<strong>⚠️ 连接中断</strong>无法获取任务状态，请检查网络后刷新页面';
+  card.prepend(div);
+}
+
+// --- Polling ---
+function pollTask(taskId) {
+  // Clear existing timer
+  if (pollTimers[taskId]) clearInterval(pollTimers[taskId]);
+  pollFailCounts[taskId] = pollFailCounts[taskId] || 0;
+
+  pollTimers[taskId] = setInterval(async () => {
+    try {
+      const resp = await fetch(`${API}/api/task/${taskId}`);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const task = await resp.json();
+      pollFailCounts[taskId] = 0;
+
+      const card = document.getElementById(`task-${taskId}`);
+
+      // Full render: first time, or task just finished/failed (need to show results/errors)
+      if (!card || task.stage === 'completed' || task.stage === 'failed') {
+        renderTask(taskId, task);
+        if (task.stage === 'completed' || task.stage === 'failed') {
+          clearInterval(pollTimers[taskId]);
+          saveTasks();
+        }
+        return;
+      }
+
+      // Incremental update: just update progress bar, stages, and message
+      const progress = task.progress != null ? task.progress : 0;
+      const fill = document.getElementById(`pf-${taskId}`);
+      if (fill) {
+        fill.style.width = progress + '%';
+        fill.className = 'progress-fill';
+      }
+
+      // Update stage indicators
+      const stageKeys = ['queued','downloading','extracting_audio','transcribing','summarizing','saving','completed'];
+      const stagesEl = document.getElementById(`stages-${taskId}`);
+      if (stagesEl) {
+        const stageSpans = stagesEl.querySelectorAll('.stage');
+        const stageDefs = [
+          {key:'downloading'}, {key:'extracting_audio'}, {key:'transcribing'},
+          {key:'summarizing'}, {key:'saving'}
+        ];
+        const currentStageIdx = stageKeys.indexOf(task.stage);
+        stageSpans.forEach((span, i) => {
+          const idx = stageKeys.indexOf(stageDefs[i]?.key);
+          if (idx < currentStageIdx) span.className = 'stage done';
+          else if (stageDefs[i]?.key === task.stage) span.className = 'stage active';
+          else span.className = 'stage';
+        });
+      }
+
+      // Update message text
+      const msgEl = document.getElementById(`msg-${taskId}`);
+      if (msgEl && task.message) msgEl.textContent = task.message;
+
+    } catch(e) {
+      pollFailCounts[taskId] = (pollFailCounts[taskId] || 0) + 1;
+      if (pollFailCounts[taskId] > 5) {
+        clearInterval(pollTimers[taskId]);
+        showConnectionError(taskId);
+      }
+    }
+  }, 2000);
+}
+
+// --- Render Task ---
+function renderTask(taskId, task) {
+  const list = document.getElementById('taskList');
+  let card = document.getElementById(`task-${taskId}`);
+
+  // Stages definition (5 stages including extracting_audio)
+  const stages = [
+    {key:'downloading',      icon:'⬇️', label:'下载视频'},
+    {key:'extracting_audio', icon:'🎵', label:'提取音频'},
+    {key:'transcribing',     icon:'🎤', label:'语音转写'},
+    {key:'summarizing',      icon:'📝', label:'AI总结'},
+    {key:'saving',           icon:'💾', label:'保存结果'},
+  ];
+  const stageKeys = ['queued','downloading','extracting_audio','transcribing','summarizing','saving','completed'];
+
+  // Progress: use backend value directly
+  const progress = task.progress != null ? task.progress
+    : (task.stage === 'completed' ? 100 : task.stage === 'failed' ? 100 : 0);
+  const progressClass = task.stage === 'completed' ? 'done' : task.stage === 'failed' ? 'error' : '';
+
+  // Stage labels: use backend stage
+  const currentStageIdx = stageKeys.indexOf(task.stage);
+  let stagesHtml = stages.map(s => {
+    const idx = stageKeys.indexOf(s.key);
+    let cls = '';
+    if (task.stage === 'completed') {
+      cls = 'done';
+    } else if (task.stage === 'failed') {
+      // Mark failed stage and earlier stages as done, the failed stage as error
+      if (idx < currentStageIdx) cls = 'done';
+      else if (idx === currentStageIdx) cls = 'error';
+    } else {
+      // Normal progression
+      if (idx < currentStageIdx) cls = 'done';
+      else if (s.key === task.stage) cls = 'active';
+    }
+    return `<span class="stage ${cls}"><span class="stage-icon">${s.icon}</span>${s.label}</span>`;
+  }).join('');
+
+  // Error card for failed tasks
+  let errorHtml = '';
+  if (task.stage === 'failed') {
+    const errMsg = task.error || task.message || '未知错误';
+    errorHtml = `<div class="error-card"><strong>❌ 分析失败</strong>${esc(errMsg)}</div>`;
+  }
+
+  // Retry button for failed tasks
+  let retryHtml = '';
+  if (task.stage === 'failed') {
+    retryHtml = `<button class="retry-btn" onclick="retryTask('${taskId}')">🔄 重新分析</button>`;
+  }
+
+  // Result section
+  let resultHtml = '';
+  if (task.summary) {
+    const s = task.summary;
+    resultHtml = '<div class="result-section">';
+
+    // Stats
+    resultHtml += `<div class="stats">
+      <div class="stat"><div class="stat-value">${(s.bulletPoints||[]).length}</div><div class="stat-label">核心要点</div></div>
+      <div class="stat"><div class="stat-value">${(s.chapters||[]).length}</div><div class="stat-label">章节</div></div>
+      <div class="stat"><div class="stat-value">${task.transcript_chars||0}</div><div class="stat-label">转写字数</div></div>
+      <div class="stat"><div class="stat-value">${task.duration?Math.round(task.duration/60)+'m':'-'}</div><div class="stat-label">视频时长</div></div>
+    </div>`;
+
+    // Overview
+    if (s.overview) {
+      resultHtml += `<h3>📋 概览</h3><div class="overview">${esc(s.overview)}</div>`;
+    }
+
+    // Bullet Points
+    if (s.bulletPoints && s.bulletPoints.length) {
+      resultHtml += `<h3>🎯 核心要点</h3><ol class="points">${s.bulletPoints.map(p=>`<li>${esc(p)}</li>`).join('')}</ol>`;
+    }
+
+    // Chapters
+    if (s.chapters && s.chapters.length) {
+      resultHtml += `<h3>📖 章节详情</h3>`;
+      s.chapters.forEach(ch => {
+        const m = Math.floor((ch.start||0)/60), sec = Math.round((ch.start||0)%60);
+        resultHtml += `<div class="chapter">
+          <div class="chapter-title">${esc(ch.title||'?')}<span class="chapter-time">${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}</span></div>
+          <div class="chapter-summary">${esc(ch.summary||'')}</div>
+        </div>`;
+      });
+    }
+
+    // Action Items
+    if (s.actionItems && s.actionItems.length) {
+      resultHtml += `<h3>✅ 操作建议</h3><ul class="action-items">${s.actionItems.map(a=>`<li>${esc(a)}</li>`).join('')}</ul>`;
+    }
+
+    // Key Terms
+    if (s.keyTerms && s.keyTerms.length) {
+      resultHtml += `<h3>📚 关键术语</h3><table class="terms-table"><tr><th>术语</th><th>解释</th></tr>`;
+      s.keyTerms.forEach(t => {
+        resultHtml += `<tr><td>${esc(t.term||'')}</td><td>${esc(t.explanation||'')}</td></tr>`;
+      });
+      resultHtml += '</table>';
+    }
+
+    // Transcript
+    if (task.transcript) {
+      resultHtml += `<h3 style="margin-top:20px">📝 转写全文</h3>
+        <button class="transcript-toggle" onclick="this.nextElementSibling.classList.toggle('show')">点击展开/收起（${task.transcript_chars}字）</button>
+        <div class="transcript-content">${esc(task.transcript)}</div>`;
+    }
+
+    // Download actions
+    if (task.md_path) {
+      const filename = task.md_path.split(/[/\\]/).pop();
+      resultHtml += `<div class="actions">
+        <a href="${API}/api/download/${encodeURIComponent(filename)}" class="btn btn-outline" download>📥 下载Markdown</a>
+      </div>`;
+    }
+
+    resultHtml += '</div>';
+  }
+
+  const html = `
+    <div class="task-header">
+      <div class="task-title">${esc(task.title || task.source)}</div>
+      <div class="task-time">${task.created_at||''}</div>
+    </div>
+    ${errorHtml}
+    <div class="progress-bar"><div id="pf-${taskId}" class="progress-fill ${progressClass}" style="width:${progress}%"></div></div>
+    <div id="stages-${taskId}" class="stages">${stagesHtml}</div>
+    ${task.message ? `<div id="msg-${taskId}" style="color:var(--text3);font-size:13px;margin-bottom:12px">${esc(task.message)}</div>` : ''}
+    ${resultHtml}
+    ${retryHtml ? `<div class="actions" style="margin-top:12px">${retryHtml}</div>` : ''}
+  `;
+
+  if (card) {
+    card.innerHTML = html;
+  } else {
+    card = document.createElement('div');
+    card.id = `task-${taskId}`;
+    card.className = 'task-card';
+    card.innerHTML = html;
+    list.prepend(card);
+  }
+}
+
+// Enter key
+document.getElementById('sourceInput').addEventListener('keydown', e => { if(e.key==='Enter') startAnalyze(); });
+
+// Load tasks on page load
+loadTasks();
+</script>
+</body>
+</html>

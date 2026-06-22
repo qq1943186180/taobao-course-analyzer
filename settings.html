@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>设置 · 淘宝课程分析器</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#f3f3f8;--bg2:#fff;--bg3:rgba(0,0,0,.025);
+  --text:#1a1a2e;--text2:#5a5a72;--text3:#9a9ab0;
+  --accent:#7c6cf0;--accent2:#6354d0;--pink:#ec4899;
+  --green:#10b981;--red:#ef4444;
+  --border:rgba(0,0,0,.06);--r:12px;
+}
+body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;min-height:100vh;line-height:1.6}
+a{color:var(--accent);text-decoration:none;transition:.2s}
+a:hover{color:var(--accent2)}
+::-webkit-scrollbar{width:5px}::-webkit-scrollbar-thumb{background:rgba(0,0,0,.1);border-radius:3px}
+
+.header{background:rgba(243,243,248,.82);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-bottom:1px solid var(--border);padding:0 28px;display:flex;align-items:center;gap:16px;height:52px}
+.logo{font-size:15px;font-weight:700;letter-spacing:-.2px}
+.logo span{background:linear-gradient(135deg,var(--accent),var(--pink));-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.logo-sub{color:var(--text3);font-size:11px;margin-top:1px;font-weight:500}
+.nav{margin-left:auto;display:flex;gap:14px;font-size:12.5px}
+
+.main{max-width:720px;margin:0 auto;padding:24px 24px 64px}
+
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);padding:22px;margin-bottom:16px;box-shadow:0 1px 3px rgba(0,0,0,.04),0 4px 16px rgba(0,0,0,.03);position:relative;overflow:hidden}
+.card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--accent),var(--pink),var(--accent))}
+.card h2{font-size:14px;margin-bottom:4px;display:flex;align-items:center;gap:8px;font-weight:600}
+.card .desc{color:var(--text3);font-size:11.5px;margin-bottom:16px}
+
+.field{margin-bottom:14px}
+.field label{display:block;font-size:12px;font-weight:600;color:var(--text2);margin-bottom:5px}
+.field .sub{font-weight:400;color:var(--text3);font-size:11px;margin-left:4px}
+.field input,.field textarea{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:8px;padding:9px 13px;color:var(--text);font-size:13px;outline:none;transition:.2s;font-family:inherit}
+.field textarea{min-height:58px;resize:vertical;line-height:1.7}
+.field input:focus,.field textarea:focus{border-color:var(--accent);box-shadow:0 0 0 2px rgba(124,108,240,.1)}
+.field input::placeholder,.field textarea::placeholder{color:var(--text3)}
+.row{display:flex;gap:10px}
+.row>.field{flex:1}
+
+.pwwrap{position:relative}
+.pwwrap input{padding-right:54px}
+.pwtoggle{position:absolute;right:8px;top:50%;transform:translateY(-50%);background:var(--bg3);border:1px solid var(--border);border-radius:6px;padding:3px 9px;font-size:11px;color:var(--text2);cursor:pointer}
+
+.status{display:inline-flex;align-items:center;gap:5px;font-size:11px;padding:2px 9px;border-radius:12px;font-weight:600;margin-left:6px}
+.status.on{background:rgba(16,185,129,.08);color:var(--green)}
+.status.off{background:rgba(239,68,68,.07);color:var(--red)}
+
+.btn{background:var(--accent);color:#fff;border:none;border-radius:8px;padding:11px 26px;font-size:13px;font-weight:600;cursor:pointer;transition:.2s}
+.btn:hover{background:#6b5bd8;box-shadow:0 4px 14px rgba(124,108,240,.25)}
+.btn:disabled{opacity:.4;cursor:not-allowed;box-shadow:none}
+.btn-ghost{background:transparent;border:1px solid var(--border);color:var(--text2)}
+.btn-ghost:hover{border-color:var(--accent);color:var(--accent);background:transparent;box-shadow:none}
+.bar{display:flex;gap:10px;align-items:center;margin-top:4px}
+
+.toast{position:fixed;top:16px;right:16px;background:rgba(255,255,255,.94);backdrop-filter:blur(16px);border:1px solid var(--border);border-radius:8px;padding:10px 18px;font-size:12.5px;z-index:999;box-shadow:0 4px 20px rgba(0,0,0,.08);animation:slideIn .25s}
+@keyframes slideIn{from{opacity:0;transform:translateX(16px)}to{opacity:1;transform:none}}
+.toast.error{border-color:rgba(239,68,68,.2);color:var(--red)}
+.toast.success{border-color:rgba(16,185,129,.2);color:var(--green)}
+.note{background:rgba(217,119,6,.06);border:1px solid rgba(217,119,6,.14);color:#b45309;border-radius:8px;padding:10px 13px;font-size:11.5px;line-height:1.7;margin-bottom:16px}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <div class="logo"><span>Course</span>Analyzer</div>
+    <div class="logo-sub">设置</div>
+  </div>
+  <div class="nav">
+    <a href="/">← 返回首页</a>
+    <a href="/dashboard">数据面板</a>
+  </div>
+</div>
+
+<div class="main">
+  <div class="note">
+    🔐 密钥只保存在本机的 <code>.env</code> 文件里，不会随程序分发。换一台设备需要重新填写。留空表示保持原值不变。
+  </div>
+
+  <!-- LLM -->
+  <div class="card">
+    <h2>🧠 AI 总结模型（LLM）</h2>
+    <div class="desc">用于把转写文本生成结构化笔记。兼容 OpenAI 格式的接口。</div>
+    <div class="field">
+      <label>API 地址</label>
+      <input type="text" id="llm_api_url" placeholder="https://token-plan-cn.xiaomimimo.com/v1">
+    </div>
+    <div class="field">
+      <label>模型名称</label>
+      <input type="text" id="llm_model" placeholder="mimo-v2.5-pro">
+    </div>
+    <div class="field">
+      <label>API Key <span id="llm_key_status" class="status off">未配置</span></label>
+      <div class="pwwrap">
+        <input type="password" id="llm_api_key" placeholder="留空=不修改；填写则覆盖">
+        <button type="button" class="pwtoggle" onclick="togglePw('llm_api_key',this)">显示</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ASR -->
+  <div class="card">
+    <h2>🎤 语音转写（ASR 双通道）</h2>
+    <div class="desc">两家服务交替转写、互不限流。每行或用逗号分隔可填多个 Key，越多越快。</div>
+    <div class="field">
+      <label>硅基流动 SiliconFlow Keys <span class="sub" id="sf_model"></span><span id="sf_status" class="status off">0 个</span></label>
+      <textarea id="asr_siliconflow_keys" placeholder="sk-xxxx&#10;留空=不修改"></textarea>
+    </div>
+    <div class="field">
+      <label>小米 MiMo Keys <span class="sub" id="mimo_model"></span><span id="mimo_status" class="status off">0 个</span></label>
+      <textarea id="asr_mimo_keys" placeholder="tp-xxxx&#10;留空=不修改"></textarea>
+    </div>
+  </div>
+
+  <!-- General -->
+  <div class="card">
+    <h2>⚙️ 通用</h2>
+    <div class="row">
+      <div class="field">
+        <label>输出目录 <span class="sub">改后需重启</span></label>
+        <input type="text" id="output_dir" placeholder="F:/taobao-course-output">
+      </div>
+      <div class="field" style="max-width:140px">
+        <label>并发数 <span class="sub">1-10</span></label>
+        <input type="number" id="max_concurrent" min="1" max="10" placeholder="2">
+      </div>
+    </div>
+  </div>
+
+  <div class="bar">
+    <button class="btn" id="saveBtn" onclick="save()">保存设置</button>
+    <button class="btn btn-ghost" onclick="load()">重新加载</button>
+    <span id="restartHint" style="font-size:11.5px;color:var(--text3);display:none">⚠️ 部分改动需重启程序后生效</span>
+  </div>
+</div>
+
+<script>
+const API = '';
+
+function toast(msg, type=''){
+  const el=document.createElement('div');
+  el.className=`toast ${type}`; el.textContent=msg;
+  document.body.appendChild(el);
+  setTimeout(()=>el.remove(),3200);
+}
+
+function togglePw(id,btn){
+  const el=document.getElementById(id);
+  if(el.type==='password'){el.type='text';btn.textContent='隐藏';}
+  else{el.type='password';btn.textContent='显示';}
+}
+
+function setStatus(elId, ok, text){
+  const el=document.getElementById(elId);
+  el.className=`status ${ok?'on':'off'}`;
+  el.textContent=text;
+}
+
+async function load(){
+  try{
+    const r=await fetch(`${API}/api/config`);
+    const c=await r.json();
+    document.getElementById('llm_api_url').value=c.llm?.api_url||'';
+    document.getElementById('llm_model').value=c.llm?.model||'';
+    const lk=c.llm?.key_configured;
+    setStatus('llm_key_status', lk, lk?`已配置 ${c.llm.api_key_masked||''}`:'未配置');
+
+    const sf=c.asr?.siliconflow_key_count||0, mm=c.asr?.mimo_key_count||0;
+    setStatus('sf_status', sf>0, `${sf} 个`);
+    setStatus('mimo_status', mm>0, `${mm} 个`);
+    document.getElementById('sf_model').textContent=c.asr?.siliconflow_model?`· ${c.asr.siliconflow_model}`:'';
+    document.getElementById('mimo_model').textContent=c.asr?.mimo_model?`· ${c.asr.mimo_model}`:'';
+
+    document.getElementById('output_dir').value=c.server?.output_dir||'';
+    document.getElementById('max_concurrent').value=c.server?.max_concurrent||'';
+    // 已配置的 key 不回填明文，避免误覆盖
+    document.getElementById('asr_siliconflow_keys').value='';
+    document.getElementById('asr_mimo_keys').value='';
+    document.getElementById('llm_api_key').value='';
+  }catch(e){ toast('加载配置失败：'+e.message,'error'); }
+}
+
+async function save(){
+  const btn=document.getElementById('saveBtn');
+  btn.disabled=true; btn.textContent='保存中...';
+  const body={
+    llm_api_url:document.getElementById('llm_api_url').value.trim(),
+    llm_model:document.getElementById('llm_model').value.trim(),
+    llm_api_key:document.getElementById('llm_api_key').value.trim(),
+    asr_siliconflow_keys:document.getElementById('asr_siliconflow_keys').value.trim(),
+    asr_mimo_keys:document.getElementById('asr_mimo_keys').value.trim(),
+    output_dir:document.getElementById('output_dir').value.trim(),
+    max_concurrent:document.getElementById('max_concurrent').value.trim(),
+  };
+  try{
+    const r=await fetch(`${API}/api/config`,{
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)
+    });
+    const d=await r.json();
+    if(!r.ok) throw new Error(d.error||'保存失败');
+    toast('✅ 设置已保存','success');
+    if(d.restart_required) document.getElementById('restartHint').style.display='inline';
+    load();
+  }catch(e){ toast(e.message,'error'); }
+  finally{ btn.disabled=false; btn.textContent='保存设置'; }
+}
+
+load();
+</script>
+</body>
+</html>
