@@ -349,6 +349,88 @@ def analyze():
     return jsonify(result)
 
 
+@app.route("/api/submit_collection", methods=["POST"])
+def submit_collection():
+    """提交B站合集/分P视频，自动展开所有集数并批量创建任务。"""
+    import urllib.request
+
+    data = request.get_json(silent=True) or {}
+    source = (data.get("source") or "").strip()
+    if not source:
+        return jsonify({"error": "请输入合集链接或视频BV号"}), 400
+
+    bv = extract_bvid(source)
+    if not bv:
+        # 尝试直接从文本提取BV号
+        m = re.search(r'(BV[0-9A-Za-z]+)', source)
+        if m:
+            bv = m.group(1)
+    if not bv:
+        return jsonify({"error": "无法识别BV号，请输入B站视频链接"}), 400
+
+    # 调B站API获取视频信息
+    try:
+        url = f"https://api.bilibili.com/x/web-interface/view?bvid={bv}"
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        resp = urllib.request.urlopen(req, timeout=15)
+        info = json.loads(resp.read().decode("utf-8")).get("data", {})
+    except Exception as e:
+        return jsonify({"error": f"获取视频信息失败: {e}"}), 500
+
+    if not info:
+        return jsonify({"error": "视频不存在或已被删除"}), 404
+
+    results = []
+
+    # 优先检查合集（ugc_season）
+    ugc_season = info.get("ugc_season", {})
+    if ugc_season:
+        episodes = ugc_season.get("sections", [{}])[0].get("episodes", [])
+        season_title = ugc_season.get("title", "未知合集")
+        for ep in episodes:
+            ep_bv = ep.get("bvid", "")
+            ep_title = ep.get("title", "")
+            if ep_bv:
+                task_id = ep_bv
+                source_url = f"https://www.bilibili.com/video/{ep_bv}"
+                result = task_queue.add_task(task_id, source_url, ep_title)
+                results.append({"bvid": ep_bv, "title": ep_title, **result})
+        return jsonify({
+            "type": "collection",
+            "title": season_title,
+            "total": len(results),
+            "tasks": results
+        })
+
+    # 检查分P视频（ugc_season没有，但有pages）
+    pages = info.get("pages", [])
+    if len(pages) > 1:
+        for page in pages:
+            p_num = page.get("part", "")
+            p_cid = page.get("page", 1)
+            task_id = f"{bv}_p{p_cid}"
+            source_url = f"https://www.bilibili.com/video/{bv}?p={p_cid}"
+            result = task_queue.add_task(task_id, source_url, p_num)
+            results.append({"bvid": bv, "page": p_cid, "title": p_num, **result})
+        return jsonify({
+            "type": "multi_page",
+            "title": info.get("title", ""),
+            "total": len(results),
+            "tasks": results
+        })
+
+    # 单集视频，直接提交
+    task_id = bv
+    source_url = f"https://www.bilibili.com/video/{bv}"
+    result = task_queue.add_task(task_id, source_url, info.get("title", ""))
+    return jsonify({
+        "type": "single",
+        "title": info.get("title", ""),
+        "total": 1,
+        "tasks": [result]
+    })
+
+
 @app.route("/api/task/<task_id>")
 def get_task(task_id: str):
     task = task_queue.get_task(task_id)
