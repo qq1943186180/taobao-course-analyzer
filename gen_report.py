@@ -1,130 +1,114 @@
 #!/usr/bin/env python
-# -*- coding: utf-8 -*-
-import json
-import os
+"""生成两组合集的学习报告"""
+import json, time, sqlite3, os
+from pathlib import Path
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+OUTPUT_DIR = Path(__file__).parent / "output"
+conn = sqlite3.connect(Path(__file__).parent / "tasks.db")
 
-with open(r'all_summaries_27.json', 'r', encoding='utf-8') as f:
-    data = json.load(f)
+rows = conn.execute(
+    "SELECT DISTINCT SUBSTR(task_id, 1, INSTR(task_id||'_', '_') - 1) as bv FROM tasks"
+).fetchall()
 
-groups = {
-    '店铺布局与开店基础': [1, 2, 3, 10, 20],
-    '爆款打造与排名': [6, 7, 8],
-    '店铺标签与层级': [14, 15, 16, 21, 22, 52, 55],
-    '标题优化': [17, 23],
-    '产品上架与细节': [19, 25, 26, 74],
-    '关键词与定价': [47, 48],
-    '平台规则': [51, 70],
-    '供应链管理': [66],
-    '新手进阶': [73],
-}
-
-report = []
-report.append('# 108集淘宝运营实操 — 学习笔记（已完成27/81集）')
-report.append('')
-report.append('> ⚠️ **进度说明**：当前27/81集已完成。剩余54集因ASR服务API Key失效（MiMo和SiliconFlow均返回HTTP 401）无法转写。需更新 .env 中的 ASR_MIMO_KEYS 和 ASR_SILICONFLOW_KEYS 后重试。')
-report.append('')
-report.append('---')
-report.append('')
-
-for group_name, episodes in groups.items():
-    available = [ep for ep in episodes if str(ep) in data]
-    if not available:
+for (bv,) in rows:
+    if not bv or len(bv) < 5:
         continue
-    report.append(f'## {group_name}')
-    report.append('')
-
-    for ep in available:
-        d = data[str(ep)]
-        summary = d.get('summary', {})
-        title = d.get('title', f'P{ep}')
-
-        report.append(f'### 第{ep}集：{title}')
-        report.append('')
-
-        if isinstance(summary, dict):
-            bp = summary.get('bulletPoints', [])
-            if bp:
-                report.append('**核心要点：**')
-                for b in bp:
-                    report.append(f'- {b}')
-                report.append('')
-
-            chapters = summary.get('chapters', [])
-            if chapters:
-                report.append('**章节概览：**')
-                for ch in chapters:
-                    ch_title = ch.get('title', '')
-                    ch_summary = ch.get('summary', '')
-                    if ch_summary:
-                        report.append(f'- **{ch_title}**：{ch_summary[:200]}')
-                    else:
-                        report.append(f'- {ch_title}')
-                report.append('')
-
-            actions = summary.get('actionItems', [])
-            if actions:
-                report.append('**行动建议：**')
-                for a in actions:
-                    report.append(f'- [ ] {a}')
-                report.append('')
-
-            terms = summary.get('keyTerms', [])
-            if terms:
-                report.append('**关键术语：**')
-                for t in terms:
-                    term = t.get('term', '')
-                    defn = t.get('definition', '')
-                    report.append(f'- **{term}**：{defn}')
-                report.append('')
-
-        report.append('---')
-        report.append('')
-
-report.append('')
-report.append('## 未完成集数（54集）')
-report.append('')
-report.append('以下集数因ASR API Key失效未能处理，需更新密钥后重试：')
-report.append('')
-
-missing = []
-for i in range(1, 82):
-    if str(i) not in data:
-        missing.append(i)
-
-ranges = []
-start = missing[0]
-end = start
-for m in missing[1:]:
-    if m == end + 1:
-        end = m
+    report_path = OUTPUT_DIR / f"学习报告_{bv}.md"
+    
+    # 获取该合集所有已完成任务
+    cur = conn.execute(
+        "SELECT * FROM tasks WHERE task_id LIKE ? AND stage='completed' ORDER BY task_id",
+        (bv + "_p%",)
+    )
+    tasks = [dict(zip([d[0] for d in cur.description], row)) for row in cur.fetchall()]
+    
+    if not tasks:
+        print(f"⏭️ {bv}: 无有效任务")
+        continue
+    
+    lines = []
+    lines.append(f"# 课程学习报告 ({bv})\n")
+    lines.append(f"生成时间: {time.strftime('%Y-%m-%d %H:%M:%S')}\n")
+    lines.append(f"总课程数: {len(tasks)}\n")
+    lines.append("\n---\n")
+    
+    total_duration = sum(t.get("duration", 0) or 0 for t in tasks)
+    total_chars = sum(t.get("transcript_chars", 0) or 0 for t in tasks)
+    lines.append("\n## 📊 学习统计\n")
+    lines.append(f'- 总时长: {int(total_duration // 3600)}小时{int((total_duration % 3600) // 60)}分钟\n')
+    lines.append(f'- 总转写字数: {total_chars:,} 字\n')
+    if tasks:
+        lines.append(f'- 平均时长: {int(total_duration // len(tasks) // 60)} 分钟/集\n')
+    lines.append("\n---\n")
+    
+    lines.append("\n## 📚 课程目录\n")
+    for i, task in enumerate(tasks, 1):
+        title = task.get("title", "未知标题")
+        duration = task.get("duration", 0) or 0
+        d_str = f"{int(duration // 60)}分{int(duration % 60)}秒" if duration else "未知"
+        lines.append(f"{i}. **{title}** ({d_str})\n")
+        md_path = task.get("md_path", "")
+        if md_path and Path(md_path).exists():
+            lines.append(f"   - 📄 `{Path(md_path).name}`\n")
+        lines.append("\n")
+    
+    lines.append("---\n")
+    
+    # 核心要点
+    lines.append("\n## 🎯 核心要点汇总\n")
+    all_points = []
+    for task in tasks:
+        sj = task.get("summary_json", "")
+        if sj:
+            try:
+                s = json.loads(sj)
+                for bp in s.get("bulletPoints", []):
+                    all_points.append(bp)
+            except:
+                pass
+    
+    seen = set()
+    unique = []
+    for bp in all_points:
+        if bp and bp not in seen:
+            seen.add(bp)
+            unique.append(bp)
+    
+    if unique:
+        for i, pt in enumerate(unique[:50], 1):
+            lines.append(f"{i}. {pt}\n")
     else:
-        ranges.append((start, end))
-        start = m
-        end = m
-ranges.append((start, end))
-
-range_strs = []
-for s, e in ranges:
-    if s == e:
-        range_strs.append(f'第{s}集')
+        lines.append("(暂无要点数据)\n")
+    
+    lines.append("\n---\n")
+    
+    # 关键术语
+    lines.append("\n## 📚 关键术语汇总\n")
+    all_terms = {}
+    for task in tasks:
+        sj = task.get("summary_json", "")
+        if sj:
+            try:
+                s = json.loads(sj)
+                for kt in s.get("keyTerms", []):
+                    term = kt.get("term", "")
+                    expl = kt.get("explanation", "")
+                    if term and term not in all_terms:
+                        all_terms[term] = expl
+            except:
+                pass
+    
+    if all_terms:
+        for i, (term, expl) in enumerate(list(all_terms.items())[:30], 1):
+            lines.append(f"{i}. **{term}**: {expl}\n")
     else:
-        range_strs.append(f'第{s}-{e}集')
-report.append('、'.join(range_strs))
-report.append('')
+        lines.append("(暂无术语数据)\n")
+    
+    with open(report_path, "w", encoding="utf-8") as f:
+        f.write("".join(lines))
+    
+    size_kb = os.path.getsize(report_path) / 1024
+    print(f"✅ 报告已生成: {report_path.name} | {len(tasks)}集 | {size_kb:.0f}KB")
 
-report.append('---')
-report.append('')
-report.append('## 文件位置')
-report.append('')
-report.append('- 每集详细MD和JSON文件：output目录')
-report.append('- 已完成集数的输出文件位于：`./data/output/`')
-report.append('- 汇总JSON：`./all_summaries_27.json`')
-
-output = '\n'.join(report)
-
-with open(r'learning_notes_27.md', 'w', encoding='utf-8') as f:
-    f.write(output)
-
-print(f'Report: {len(output)} chars, {len(report)} lines')
+conn.close()
+print("\n🎉 全部完成！")

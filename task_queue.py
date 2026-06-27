@@ -279,6 +279,8 @@ def get_queue_stats() -> dict:
     stats["total"] = sum(count for key, count in stats.items() if key not in {"active", "total"})
     return stats
 
+get_stats = get_queue_stats  # alias for backward compatibility
+
 
 def _claim_queued_tasks(limit: int) -> list[dict]:
     """Atomically move queued tasks to running and return claimed rows."""

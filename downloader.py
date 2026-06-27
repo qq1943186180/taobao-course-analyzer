@@ -11,7 +11,12 @@ from urllib.parse import urlparse
 
 import settings
 
-
+# 把项目 bin/ 目录和 Python Scripts 加到 PATH
+_bin_dir = str(Path(__file__).parent / "bin")
+_py_scripts = str(Path.home() / "AppData/Local/Programs/Python/Python311/Scripts")
+for _d in [_bin_dir, _py_scripts]:
+    if _d not in os.environ.get("PATH", ""):
+        os.environ["PATH"] = _d + os.pathsep + os.environ.get("PATH", "")
 def is_local_file(path: str) -> bool:
     """判断是否为本地文件路径。"""
     p = Path(path)
@@ -154,8 +159,15 @@ def _handle_online(url: str, platform: str, output_path: Path) -> dict:
     if not video_path.exists():
         print(f"⬇️  正在下载视频: {url}")
         update_progress(task_id, "downloading", 5, "正在连接视频源...")
+        # 查找 yt-dlp 完整路径
+        yt_dlp_cmd = "yt-dlp"
+        import shutil
+        yt_dlp_path = shutil.which("yt-dlp")
+        if yt_dlp_path:
+            yt_dlp_cmd = yt_dlp_path
+        
         cmd = [
-            "yt-dlp",
+            yt_dlp_cmd,
             "--no-warnings",
             "--retries", "3",
             "--socket-timeout", "30",
@@ -388,9 +400,89 @@ def _download_bilibili_api(bvid: str, video_path: Path, info_path: Path, task_id
     print(f"   ✅ 下载完成: {title}")
 
 
+def _find_ffmpeg():
+    """查找或下载 ffmpeg。"""
+    import shutil
+    
+    # 1. 先找系统 PATH 里的
+    ffmpeg = shutil.which("ffmpeg")
+    if ffmpeg:
+        return ffmpeg
+    
+    # 2. 找项目目录的 bin/
+    local_ffmpeg = Path(__file__).parent / "bin" / "ffmpeg.exe"
+    if local_ffmpeg.exists():
+        return str(local_ffmpeg)
+    
+    # 3. 找常见安装位置
+    common_paths = [
+        Path("C:/ffmpeg/bin/ffmpeg.exe"),
+        Path("C:/Program Files/ffmpeg/bin/ffmpeg.exe"),
+        Path.home() / "ffmpeg/bin/ffmpeg.exe",
+    ]
+    for p in common_paths:
+        if p.exists():
+            return str(p)
+    
+    # 4. 都找不到，尝试下载
+    print("⚠️ ffmpeg 未找到，正在自动下载...")
+    _download_ffmpeg()
+    if local_ffmpeg.exists():
+        return str(local_ffmpeg)
+    
+    raise RuntimeError("ffmpeg 未安装且自动下载失败。请手动安装 ffmpeg 并加到 PATH")
+
+
+def _download_ffmpeg():
+    """下载 ffmpeg 到项目目录的 bin/。"""
+    import zipfile
+    bin_dir = Path(__file__).parent / "bin"
+    bin_dir.mkdir(exist_ok=True)
+    
+    ffmpeg_zip = bin_dir / "ffmpeg.zip"
+    
+    # 下载（通过代理）
+    proxy = os.environ.get("HTTPS_PROXY") or os.environ.get("HTTP_PROXY")
+    proxies = {"http": proxy, "https": proxy} if proxy else {}
+    
+    url = "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip"
+    print(f"   📥 下载 ffmpeg from {url}...")
+    
+    try:
+        import urllib.request
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        if proxy:
+            proxy_handler = urllib.request.ProxyHandler(proxies)
+            opener = urllib.request.build_opener(proxy_handler)
+            urllib.request.install_opener(opener)
+        
+        with urllib.request.urlopen(req, timeout=60) as response:
+            ffmpeg_zip.write_bytes(response.read())
+        
+        # 解压
+        print("   📦 解压 ffmpeg...")
+        with zipfile.ZipFile(ffmpeg_zip, 'r') as zip_ref:
+            # 找到 ffmpeg.exe
+            for name in zip_ref.namelist():
+                if name.endswith("ffmpeg.exe"):
+                    zip_ref.extract(name, bin_dir)
+                    # 移动到 bin/ 根目录
+                    extracted = bin_dir / name
+                    target = bin_dir / "ffmpeg.exe"
+                    if extracted.exists() and not target.exists():
+                        shutil.move(str(extracted), str(target))
+                    break
+        
+        ffmpeg_zip.unlink()
+        print("   ✅ ffmpeg 下载并安装完成")
+        
+    except Exception as e:
+        raise RuntimeError(f"自动下载 ffmpeg 失败: {e}\n请手动安装: https://www.gyan.dev/ffmpeg/builds/")
+
+
 def _extract_audio(video_path: str, audio_path: str):
     """用ffmpeg提取音频为WAV格式。"""
-    ffmpeg = shutil.which("ffmpeg") or "ffmpeg"
+    ffmpeg = _find_ffmpeg()
     cmd = [
         ffmpeg, "-y", "-i", video_path,
         "-vn",  # 不要视频

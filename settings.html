@@ -81,24 +81,64 @@ a:hover{color:var(--accent2)}
     🔐 密钥只保存在本机的 <code>.env</code> 文件里，不会随程序分发。换一台设备需要重新填写。留空表示保持原值不变。
   </div>
 
-  <!-- LLM -->
-  <div class="card">
-    <h2>🧠 AI 总结模型（LLM）</h2>
-    <div class="desc">用于把转写文本生成结构化笔记。兼容 OpenAI 格式的接口。</div>
+  <!-- LLM - ChatBox 风格多配置管理 -->
+  <div class="card" id="llmCard">
+    <h2 style="display:flex;align-items:center;justify-content:space-between">
+      <span>🧠 AI 总结模型（LLM）</span>
+      <span id="llmCount" class="status off">0 个配置</span>
+    </h2>
+    <div class="desc">用于把转写文本生成结构化笔记。兼容 OpenAI 格式的接口。支持多组配置，可自由切换。</div>
+
+    <!-- 提供方选择 -->
     <div class="field">
-      <label>API 地址</label>
-      <input type="text" id="llm_api_url" placeholder="https://token-plan-cn.xiaomimimo.com/v1">
+      <label>模型提供方</label>
+      <div id="providerGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-top:6px;"></div>
     </div>
-    <div class="field">
-      <label>模型名称</label>
-      <input type="text" id="llm_model" placeholder="mimo-v2.5-pro">
-    </div>
-    <div class="field">
-      <label>API Key <span id="llm_key_status" class="status off">未配置</span></label>
-      <div class="pwwrap">
-        <input type="password" id="llm_api_key" placeholder="留空=不修改；填写则覆盖">
-        <button type="button" class="pwtoggle" onclick="togglePw('llm_api_key',this)">显示</button>
+
+    <!-- URL & Key -->
+    <div class="row">
+      <div class="field">
+        <label>API Base URL</label>
+        <input type="text" id="llm_api_url" placeholder="https://api.openai.com/v1">
       </div>
+      <div class="field">
+        <label>API Key</label>
+        <div class="pwwrap">
+          <input type="password" id="llm_api_key" placeholder="sk-...">
+          <button type="button" class="pwtoggle" onclick="togglePw('llm_api_key',this)">显示</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 模型名 + 获取模型 -->
+    <div class="row">
+      <div class="field" style="flex:2">
+        <label>模型名称 <span class="sub">（点击右侧按钮自动获取）</span></label>
+        <input type="text" id="llm_model" placeholder="gpt-4o-mini">
+      </div>
+      <div class="field" style="flex:0;min-width:90px;display:flex;align-items:flex-end">
+        <button class="btn btn-ghost" style="width:100%;padding:9px 12px;font-size:12px;" id="fetchModelsBtn" onclick="fetchModels()">获取模型</button>
+      </div>
+    </div>
+    <div id="modelList" style="max-height:200px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;display:none;background:var(--bg2)"></div>
+
+    <!-- 配置名称 -->
+    <div class="field">
+      <label>配置名称 <span class="sub">（给自己看的备注）</span></label>
+      <input type="text" id="llmProfileName" placeholder="例如：我的GPT4、工作用...">
+    </div>
+
+    <div class="bar">
+      <button class="btn" id="saveLlmBtn" onclick="saveLlmProfile()" style="font-size:12.5px;padding:10px 22px;">保存配置</button>
+      <button class="btn btn-ghost" id="testLlmBtn" onclick="testLlmConnection()">测试连接</button>
+      <button class="btn btn-ghost" id="cancelEditBtn" onclick="cancelLlmEdit()" style="display:none;">取消编辑</button>
+    </div>
+    <div id="testResult" style="margin-top:10px;padding:10px 14px;border-radius:8px;font-size:12px;display:none"></div>
+
+    <!-- 已保存的配置列表 -->
+    <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--border)">
+      <label style="font-size:12px;font-weight:600;color:var(--text2);margin-bottom:8px;display:block">已保存的配置</label>
+      <div id="profileList" style="display:flex;flex-direction:column;gap:8px"></div>
     </div>
   </div>
 
@@ -141,6 +181,25 @@ a:hover{color:var(--accent2)}
 <script>
 const API = '';
 
+// ──── 提供方预设 ────
+const PROVIDERS = [
+  { id:'openai',      name:'OpenAI',       url:'https://api.openai.com/v1',       color:'#10A37F' },
+  { id:'anthropic',   name:'Anthropic',     url:'https://api.anthropic.com/v1',     color:'#D97706' },
+  { id:'google',      name:'Google AI',     url:'https://generativelanguage.googleapis.com/v1beta/openai', color:'#4285F4' },
+  { id:'ollama',      name:'Ollama (本地)',url:'http://localhost:11434/v1',        color:'#000'   },
+  { id:'deepseek',    name:'DeepSeek',      url:'https://api.deepseek.com/v1',      color:'#4D6FFF' },
+  { id:'zhipu',       name:'智谱AI (GLM)',  url:'https://open.bigmodel.cn/api/paas/v4',color:'#0066CC' },
+  { id:'qwen',        name:'通义千问',       url:'https://dashscope.aliyuncs.com/compatible-mode/v1',color:'#FF6A00' },
+  { id:'moonshot',    name:'Moonshot(Kimi)',url:'https://api.moonshot.cn/v1',        color:'#5865F2' },
+  { id:'siliconflow', name:'SiliconFlow',   url:'https://api.siliconflow.cn/v1',     color:'#4E6EF2' },
+  { id:'miratw',      name:'Miratw Labs',   url:'https://api.miratw-labs.com/v1',    color:'#7C3AED' },
+  { id:'custom',      name:'自定义',         url:'',                                   color:'#6b6d78' },
+];
+
+let selectedProvider = null;
+let editingProfileId = null;
+
+// ──── Toast / 工具函数 ────
 function toast(msg, type=''){
   const el=document.createElement('div');
   el.className=`toast ${type}`; el.textContent=msg;
@@ -156,31 +215,240 @@ function togglePw(id,btn){
 
 function setStatus(elId, ok, text){
   const el=document.getElementById(elId);
-  el.className=`status ${ok?'on':'off'}`;
+  if(!el) return;
+  el.className=`status ${ok?'on':'off'};`;
   el.textContent=text;
+}
+
+function escapeHtml(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+
+// ──── 提供方选择 ────
+function renderProviders(){
+  const g=document.getElementById('providerGrid');
+  g.innerHTML=PROVIDERS.map(p=>`<div class="prov-opt${selectedProvider===p.id?' selected':''}" data-id="${p.id}" onclick="selectProvider('${p.id}')"><span class="prov-dot" style="background:${p.color}">${p.name[0]}</span><span>${p.name}</span></div>`).join('');
+  // 注入样式（只执行一次）
+  if(!document.getElementById('provStyle')){
+    const s=document.createElement('style'); s.id='provStyle';
+    s.textContent=`.prov-opt{display:flex;align-items:center;gap:6px;padding:8px 12px;border:1px solid var(--border);border-radius:8px;cursor:pointer;font-size:12.5px;background:var(--bg2);transition:.15s}.prov-opt:hover{border-color:#c0c0d0}.prov-opt.selected{border-color:var(--accent);background:rgba(124,108,240,.06)}.prov-dot{width:20px;height:20px;border-radius:5px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:600;flex-shrink:0}`;
+    document.head.appendChild(s);
+  }
+}
+
+function selectProvider(id){
+  selectedProvider=id;
+  const p=PROVIDERS.find(x=>x.id===id);
+  if(p && !editingProfileId) document.getElementById('llm_api_url').value=p.url;
+  renderProviders();
+}
+
+// ──── 获取模型列表 ────
+async function fetchModels(){
+  const url=document.getElementById('llm_api_url').value.trim();
+  const key=document.getElementById('llm_api_key').value.trim();
+  const btn=document.getElementById('fetchModelsBtn');
+  if(!url){toast('请填写 API URL','error');return}
+  if(!key){toast('请填写 API Key','error');return}
+  btn.disabled=true; btn.textContent='获取中...';
+  try{
+    const r=await fetch(`${API}/api/llm-profiles/fetch-models`,{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({api_url:url, api_key:key})
+    });
+    const d=await r.json();
+    if(!r.ok) throw new Error(d.error||'获取失败');
+    populateModelList(d.models||[]);
+    toast(`获取到 ${(d.models||[]).length} 个模型`,'success');
+  }catch(e){
+    toast(e.message,'error');
+  }finally{
+    btn.disabled=false; btn.textContent='获取模型';
+  }
+}
+
+function populateModelList(models){
+  const sel=document.getElementById('llm_model');
+  const list=document.getElementById('modelList');
+  sel.innerHTML='<option value="">选择一个模型...</option>'+models.map(m=>`<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('');
+  list.style.display='block';
+  list.innerHTML=models.slice(0,50).map(m=>`<div style="padding:7px 14px;font-size:12.5px;cursor:pointer;border-bottom:1px solid #f5f5f5" onmouseover="this.style.background='#f8f9fc'" onmouseout="this.style.background=''" onclick="pickModel('${escapeHtml(m)}')">${escapeHtml(m)}</div>`).join('')||'<div style="padding:24px;text-align:center;color:var(--text3)">没有可用模型</div>';
+}
+
+function pickModel(m){ document.getElementById('llm_model').value=m; document.getElementById('modelList').style.display='none'; }
+
+// 测试连接
+async function testLlmConnection(){
+  const url=document.getElementById('llm_api_url').value.trim();
+  const key=document.getElementById('llm_api_key').value.trim();
+  const el=document.getElementById('testResult');
+  if(!url||!key){toast('先填 URL 和 Key','error');return;}
+  el.style.display='block';
+  el.className='test-result test-info'; el.textContent='正在连接...';
+  try{
+    const r=await fetch(`${API}/api/llm-profiles/fetch-models`,{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({api_url:url, api_key:key})
+    });
+    const d=await r.json();
+    if(r.ok){
+      el.className='test-result test-ok'; el.textContent=`连接成功！耗时 ${d.ms||'?'}ms，可用模型 ${(d.models||[]).length} 个`;
+    }else{
+      el.className='test-result test-err'; el.textContent=`连接失败：${d.error||r.status}`;
+    }
+  }catch(e){ el.className='test-result test-err'; el.textContent=e.message; }
+}
+
+// 注入测试结果样式
+if(!document.getElementById('trStyle')){
+  const s=document.createElement('style');s.id='trStyle';
+  s.textContent=`#testResult.test-ok{background:rgba(16,185,129,.07);color:#047857;border:1px solid rgba(16,185,129,.15)} #testResult.test-err{background:rgba(239,68,68,.07);color:#b91c1c;border:1px solid rgba(239,68,68,.15)} #testResult.test-info{background:rgba(217,119,6,.07);color:#b45309;border:1px solid rgba(217,119,6,.15)}`;
+  document.head.appendChild(s);
+}
+
+// ──── 保存 LLM 配置 ────
+async function saveLlmProfile(){
+  const name=document.getElementById('llmProfileName').value.trim();
+  const url=document.getElementById('llm_api_url').value.trim();
+  const key=document.getElementById('llm_api_key').value.trim();
+  const model=document.getElementById('llm_model').value.trim();
+  if(!name){toast('请填写配置名称','error');return}
+  if(!url){toast('请填写 API URL','error');return}
+  if(!key){toast('请填写 API Key','error');return}
+  const body={name,url,key,model,provider:selectedProvider||'custom'};
+  if(editingProfileId) body.id=editingProfileId;
+  try{
+    const r=await fetch(`${API}/api/llm-profiles`,{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(body)
+    });
+    const d=await r.json();
+    if(!r.ok) throw new Error(d.error||'保存失败');
+    toast(editingProfileId?'已更新配置':'已保存配置','success');
+    cancelLlmEdit(); await loadLlmProfiles();
+  }catch(e){toast(e.message,'error')}
+}
+
+function cancelLlmEdit(){
+  editingProfileId=null;
+  document.getElementById('llmProfileName').value='';
+  document.getElementById('llm_api_url').value='';
+  document.getElementById('llm_api_key').value='';
+  document.getElementById('llm_model').value='';
+  document.getElementById('modelList').style.display='none';
+  document.getElementById('testResult').style.display='none';
+  document.getElementById('cancelEditBtn').style.display='none';
+  selectedProvider=null; renderProviders();
+}
+
+// ──── 编辑/删除/激活 ────
+function editProfile(p){
+  editingProfileId=p.id;
+  document.getElementById('llmProfileName').value=p.name;
+  document.getElementById('llm_api_url').value=p.url;
+  document.getElementById('llm_api_key').value=p.key;
+  document.getElementById('llm_model').value=p.model||'';
+  selectProvider(p.provider||'custom');
+  document.getElementById('cancelEditBtn').style.display='';
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+async function deleteProfile(id){
+  if(!confirm('确定删除此配置？'))return;
+  try{
+    const r=await fetch(`${API}/api/llm-profiles/${id}`,{method:'DELETE'});
+    if(!r.ok) throw new Error((await r.json()).error||'删除失败');
+    toast('已删除','info'); await loadLlmProfiles();
+  }catch(e){toast(e.message,'error')}
+}
+
+async function activateProfile(id){
+  try{
+    const r=await fetch(`${API}/api/llm-profiles/activate/${id}`,{method:'POST'});
+    if(!r.ok) throw new Error((await r.json()).error||'切换失败');
+    toast('已设为当前配置','success'); await loadLlmProfiles();
+  }catch(e){toast(e.message,'error')}
+}
+
+// ──── 渲染配置列表 ────
+function renderProfileList(profiles, activeId){
+  const container=document.getElementById('profileList');
+  const countEl=document.getElementById('llmCount');
+  countEl.className=`status ${profiles.length>0?'on':'off'}`;
+  countEl.textContent=`${profiles.length} 个配置`;
+  if(!profiles.length){
+    container.innerHTML='<div style="padding:16px;text-align:center;color:var(--text3);font-size:12.5px">还没有保存的配置，在上方添加一个吧~</div>'; return;
+  }
+  container.innerHTML=profiles.map(p=>{
+    const isActive=p.id===activeId;
+    const prov=PROVIDERS.find(pr=>pr.id===p.provider)||{name:p.provider||'自定义',color:'#888'};
+    const maskedKey=p.key.length>12?p.key.slice(0,8)+'****'+p.key.slice(-4):'****';
+    return `<div class="profile-item${isActive?' active':''}" onclick="activateProfile('${p.id}')">
+      <div style="flex:1;min-width:0">
+        <div style="font-weight:500;font-size:13px;display:flex;align-items:center;gap:6px">
+          <span style="width:18px;height:18px;border-radius:4px;display:inline-flex;align-items:center;justify-content:center;color:#fff;font-size:10px;font-weight:600;background:${prov.color}">${prov.name[0]||'?'}</span>
+          ${escapeHtml(p.name)}
+          ${isActive?'<span class="status on">当前使用</span>':''}
+        </div>
+        <div style="font-size:11.5px;color:var(--text3);margin-top:2px;display:flex;gap:10px;overflow:hidden;white-space:nowrap">
+          <span>${escapeHtml(prov.name)}</span><span title="${p.url}">${p.url.length>28?p.url.slice(25)+'...':p.url}</span>
+          <span>${maskedKey}</span>
+          ${p.model?`<span style="color:var(--accent)">${escapeHtml(p.model)}</span>`:''}
+        </div>
+      </div>
+      <div style="display:flex;gap:4px;opacity:0;transition:.15s" class="prof-actions" onclick="event.stopPropagation()">
+        <button class="btn btn-ghost" style="padding:4px 10px;font-size:11px;" onclick="editProfile(${JSON.stringify(p).replace(/"/g,'&quot;')})">编辑</button>
+        <button class="btn btn-ghost" style="padding:4px 10px;font-size:11px;color:var(--red)" onclick="deleteProfile('${p.id}')">删除</button>
+      </div>
+    </div>`;
+  }).join('');
+  // hover 显示操作按钮
+  container.querySelectorAll('.profile-item').forEach(item=>{
+    item.addEventListener('mouseenter',()=>item.querySelector('.prof-actions').style.opacity='1');
+    item.addEventListener('mouseleave',()=>item.querySelector('.prof-actions').style.opacity='0');
+  });
+}
+if(!document.getElementById('piStyle')){
+  const s=document.createElement('style');s.id='piStyle';
+  s.textContent=`.profile-item{display:flex;align-items:center;padding:12px 14px;border:1px solid var(--border);border-radius:8px;cursor:pointer;transition:.15s;background:var(--bg2)}.profile-item:hover{border-color:#c0c0d0}.profile-item.active{border-color:var(--accent);background:rgba(124,108,240,.04);position:relative}.profile-item.active::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent);border-radius:2px 0 0 2px}`;
+  document.head.appendChild(s);
+}
+
+// 点击空白处关闭模型列表
+document.addEventListener('click',e=>{
+  if(!e.target.closest('#fetchModelsBtn')&&!e.target.closest('#modelList')) document.getElementById('modelList').style.display='none';
+});
+
+// ──── 加载所有数据 ────
+async function loadLlmProfiles(){
+  try{
+    const r=await fetch(`${API}/api/llm-profiles`);
+    const data=await r.json();
+    renderProfileList(data.profiles||[], data.active_id||'');
+  }catch(e){console.error(e)}
 }
 
 async function load(){
   try{
     const r=await fetch(`${API}/api/config`);
     const c=await r.json();
-    document.getElementById('llm_api_url').value=c.llm?.api_url||'';
-    document.getElementById('llm_model').value=c.llm?.model||'';
-    const lk=c.llm?.key_configured;
-    setStatus('llm_key_status', lk, lk?`已配置 ${c.llm.api_key_masked||''}`:'未配置');
 
+    // ASR & General（保持原样）
     const sf=c.asr?.siliconflow_key_count||0, mm=c.asr?.mimo_key_count||0;
     setStatus('sf_status', sf>0, `${sf} 个`);
     setStatus('mimo_status', mm>0, `${mm} 个`);
     document.getElementById('sf_model').textContent=c.asr?.siliconflow_model?`· ${c.asr.siliconflow_model}`:'';
     document.getElementById('mimo_model').textContent=c.asr?.mimo_model?`· ${c.asr.mimo_model}`:'';
-
     document.getElementById('output_dir').value=c.server?.output_dir||'';
     document.getElementById('max_concurrent').value=c.server?.max_concurrent||'';
-    // 已配置的 key 不回填明文，避免误覆盖
     document.getElementById('asr_siliconflow_keys').value='';
     document.getElementById('asr_mimo_keys').value='';
-    document.getElementById('llm_api_key').value='';
+
+    // 加载 LLM 多配置
+    await loadLlmProfiles();
+    // 默认选中第一个提供方
+    if(!selectedProvider) selectProvider('siliconflow');
   }catch(e){ toast('加载配置失败：'+e.message,'error'); }
 }
 
@@ -188,9 +456,6 @@ async function save(){
   const btn=document.getElementById('saveBtn');
   btn.disabled=true; btn.textContent='保存中...';
   const body={
-    llm_api_url:document.getElementById('llm_api_url').value.trim(),
-    llm_model:document.getElementById('llm_model').value.trim(),
-    llm_api_key:document.getElementById('llm_api_key').value.trim(),
     asr_siliconflow_keys:document.getElementById('asr_siliconflow_keys').value.trim(),
     asr_mimo_keys:document.getElementById('asr_mimo_keys').value.trim(),
     output_dir:document.getElementById('output_dir').value.trim(),

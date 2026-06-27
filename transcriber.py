@@ -529,8 +529,9 @@ def _call_multimodal_asr(audio_path: str, api_url: str, api_key: str, model: str
 
     url = f"{api_url.rstrip('/')}/chat/completions"
 
-    if "asr" in model.lower():
-        content = [{"type": "input_audio", "input_audio": {"data": f"data:audio/wav;base64,{audio_b64}", "format": "wav"}}]
+    if "asr" in model.lower() or "mimo" in model.lower():
+        audio_data_url = f"data:audio/wav;base64,{audio_b64}"
+        content = [{"type": "input_audio", "input_audio": {"data": audio_data_url, "format": "wav"}}]
     else:
         content = [
             {"type": "audio", "audio": {"data": audio_b64, "format": "wav"}},
@@ -582,16 +583,38 @@ def _transcribe_whisper(audio_path: str, config: dict) -> dict:
 
 
 def _get_audio_duration(audio_path: str) -> float:
-    """获取音频时长（秒）。"""
+    """获取音频时长（秒）。优先用ffprobe，回退到文件大小估算。"""
     ffprobe = shutil.which("ffprobe") or "ffprobe"
     try:
         result = subprocess.run(
             [ffprobe, "-v", "quiet", "-show_entries", "format=duration", "-of", "csv=p=0", audio_path],
             capture_output=True, text=True, timeout=30,
         )
-        return float(result.stdout.strip())
+        dur = float(result.stdout.strip())
+        if dur > 0:
+            return dur
     except Exception:
-        return 0.0
+        pass
+    
+    # ffprobe 不可用时，根据WAV文件大小估算（16kHz, 16bit, mono = 32000 bytes/sec）
+    try:
+        import struct
+        with open(audio_path, "rb") as f:
+            header = f.read(44)
+            if header[:4] == b"RIFF" and header[8:12] == b"WAVE":
+                byte_rate = struct.unpack("<I", header[28:32])[0]
+                data_size = os.path.getsize(audio_path) - 44
+                if byte_rate > 0:
+                    return data_size / byte_rate
+    except Exception:
+        pass
+    
+    # 最后的估算
+    try:
+        size = os.path.getsize(audio_path)
+        return max(size / 32000, 1.0)  # 默认 16kHz/16bit/mono
+    except Exception:
+        return 1.0
 
 
 def _split_audio(audio_path: str, chunk_duration: int) -> list[str]:

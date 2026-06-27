@@ -245,7 +245,7 @@ def run_task(task_id: str, source: str, title: str | None):
 
         task_queue.update_task(task_id, stage="summarizing", progress=70, message="AI总结...")
         llm_config = config.get("llm", {})
-        summary = summarize(transcript_text, title or video_info.get("title", task_id), llm_config, task_id=task_id)
+        summary = summarize(transcript_text, title or video_info.get("title", task_id), config, task_id=task_id)
         if summary.get("parse_failed"):
             raise RuntimeError("LLM summary JSON parse failed")
 
@@ -274,6 +274,12 @@ def run_task(task_id: str, source: str, title: str | None):
             md_path=str(md_path),
             json_path=str(json_path),
         )
+
+        # 发送完成通知（方案A：每完成一个就通知）
+        _notify_task_completed(task_id, title, summary)
+        
+        # 如果所有任务都完成了，生成学习报告
+        _check_and_send_report()
     finally:
         _cleanup_task_temp(temp_dir)
 
@@ -313,6 +319,230 @@ def _build_markdown(summary: dict, transcript: str, title: str) -> str:
         lines.append(transcript)
         lines.append("\n</details>\n")
     return "\n".join(lines)
+
+
+def _check_and_send_report():
+    """检查是否所有任务都完成了，如果是则按合集分别生成学习报告。"""
+    import os
+    from pathlib import Path
+    
+    stats = task_queue.get_stats()
+    total = stats.get("total", 0)
+    completed = stats.get("completed", 0)
+    active = stats.get("active", 0)
+    queued = stats.get("queued", 0)
+    
+    # 如果所有任务都完成了
+    if total > 0 and active == 0 and queued == 0 and completed == total:
+        # 按 BV 前缀分组，每个合集单独生成报告
+        import sqlite3
+        conn = sqlite3.connect(Path(__file__).parent / "tasks.db")
+        rows = conn.execute(
+            "SELECT DISTINCT SUBSTR(task_id, 1, INSTR(task_id||'_', '_') - 1) as bv FROM tasks"
+        ).fetchall()
+        conn.close()
+        
+        for (bv,) in rows:
+            if not bv or len(bv) < 5:
+                continue
+            report_path = OUTPUT_DIR / f"学习报告_{bv}.md"
+            if report_path.exists():
+                continue
+            print(f"🎉 合集 {bv} 完成，生成报告...")
+            _generate_learning_report(report_path, bv_prefix=bv)
+            print(f"📊 报告已生成: {report_path}")
+
+
+def _generate_learning_report(report_path: Path, bv_prefix: str = None):
+    """生成学习报告（Markdown格式）。可指定 bv_prefix 只包含某个合集的任务。"""
+    import json
+    
+    all_tasks = task_queue.get_all_tasks(stage="completed")
+    
+    if bv_prefix:
+        tasks = [t for t in all_tasks if t.get("task_id", "").startswith(bv_prefix)]
+        title_suffix = f" ({bv_prefix})"
+    else:
+        tasks = all_tasks
+        title_suffix = ""
+    
+    lines = []
+    lines.append(f"# 课程学习报告{title_suffix}\n")
+    lines.append(f"生成时间: {time.strftime('%Y-%m-%d %H:%M:%S')}\n")
+    lines.append(f"总课程数: {len(tasks)}\n")
+    lines.append("\n---\n")
+    
+    # 统计信息
+    total_duration = sum(t.get("duration", 0) for t in tasks if t.get("duration"))
+    total_chars = sum(t.get("transcript_chars", 0) for t in tasks if t.get("transcript_chars"))
+    lines.append(f"\n## 📊 学习统计\n")
+    lines.append(f"- 总时长: {total_duration // 3600}小时{(total_duration % 3600) // 60}分钟\n")
+    lines.append(f"- 总转写字数: {total_chars:,} 字\n")
+    lines.append(f"- 平均时长: {total_duration // len(tasks) // 60} 分钟/集\n")
+    lines.append("\n---\n")
+    
+    # 课程列表
+    lines.append("\n## 📚 课程目录\n")
+    for i, task in enumerate(tasks, 1):
+        title = task.get("title", "未知标题")
+        duration = task.get("duration", 0)
+        duration_str = f"{duration // 60}分{duration % 60}秒" if duration else "未知"
+        completed_at = task.get("completed_at", "")
+        md_path = task.get("md_path", "")
+        
+        lines.append(f"{i}. **{title}** ({duration_str})\n")
+        if md_path and Path(md_path).exists():
+            lines.append(f"   - 笔记: `{Path(md_path).name}`\n")
+        lines.append("\n")
+    
+    lines.append("---\n")
+    
+    # 提取所有课程的核心要点
+    lines.append("\n## 🎯 核心要点汇总\n")
+    all_bullet_points = []
+    for task in tasks:
+        summary_json = task.get("summary_json", "")
+        if summary_json:
+            try:
+                summary = json.loads(summary_json)
+                for bp in summary.get("bulletPoints", []):
+                    all_bullet_points.append(bp)
+            except:
+                pass
+    
+    # 去重并输出（最多50条）
+    seen = set()
+    unique_points = []
+    for bp in all_bullet_points:
+        if bp not in seen:
+            seen.add(bp)
+            unique_points.append(bp)
+    
+    for i, point in enumerate(unique_points[:50], 1):
+        lines.append(f"{i}. {point}\n")
+    
+    lines.append("\n---\n")
+    
+    # 提取所有关键术语
+    lines.append("\n## 📚 关键术语汇总\n")
+    all_terms = {}
+    for task in tasks:
+        summary_json = task.get("summary_json", "")
+        if summary_json:
+            try:
+                summary = json.loads(summary_json)
+                for kt in summary.get("keyTerms", []):
+                    term = kt.get("term", "")
+                    explanation = kt.get("explanation", "")
+                    if term and term not in all_terms:
+                        all_terms[term] = explanation
+            except:
+                pass
+    
+    if all_terms:
+        lines.append("| 术语 | 解释 |\n")
+        lines.append("|------|------|\n")
+        for term, explanation in list(all_terms.items())[:30]:
+            lines.append(f"| {term} | {explanation} |\n")
+    
+    # 写入文件
+    with open(report_path, "w", encoding="utf-8") as f:
+        f.write("".join(lines))
+    
+    print(f"✅ 学习报告生成完成: {report_path}")
+    
+    # 发送学习报告到 WorkBuddy 对话
+    _notify_report_completed(report_path)
+
+
+def _notify_task_completed(task_id: str, title: str, summary: dict):
+    """每完成一个任务，发送通知（写入日志，可被 WorkBuddy 读取）。"""
+    import os
+    
+    notification_file = OUTPUT_DIR / "_notifications" / f"{task_id}.txt"
+    notification_file.parent.mkdir(parents=True, exist_ok=True)
+    
+    bullet_points = summary.get("bulletPoints", [])
+    bullet_text = "\n".join([f"  • {bp}" for bp in bullet_points[:3]])
+    
+    notification = f"""✅ 视频分析完成
+
+标题: {title}
+任务ID: {task_id}
+
+核心要点（前3条）:
+{bullet_text}
+
+查看完整笔记: {OUTPUT_DIR / task_id}.md
+"""
+    
+    with open(notification_file, "w", encoding="utf-8") as f:
+        f.write(notification)
+    
+    print(f"📢 任务完成通知已写入: {notification_file}")
+
+
+def _notify_report_completed(report_path: Path):
+    """学习报告完成后，发送通知。"""
+    notification_file = OUTPUT_DIR / "_notifications" / "学习报告完成.txt"
+    notification_file.parent.mkdir(parents=True, exist_ok=True)
+    
+    notification = f"""🎉 所有课程分析完成！
+
+学习报告已生成: {report_path}
+
+你可以：
+1. 打开报告查看: {report_path}
+2. 查看所有笔记: {OUTPUT_DIR}
+3. 核心要点已汇总在报告中
+
+---
+生成时间: {time.strftime('%Y-%m-%d %H:%M:%S')}
+"""
+    
+    with open(notification_file, "w", encoding="utf-8") as f:
+        f.write(notification)
+    
+    print(f"📊 学习报告通知已写入: {notification_file}")
+
+
+def _send_to_feishu(file_path: Path):
+    """发送文件到飞书（保留，但默认不启用）。"""
+    import requests
+    
+    # 从配置文件读取飞书 webhook URL
+    config = load_config()
+    feishu_webhook = config.get("feishu_webhook", "")
+    
+    if not feishu_webhook:
+        print("⚠️ 未配置飞书 webhook，跳过发送")
+        return
+    
+    try:
+        # 读取报告内容
+        with open(file_path, "r", encoding="utf-8") as f:
+            content = f.read()
+        
+        # 飞书自定义机器人 webhook
+        # 如果内容太长，只发送前 2000 字 + 下载链接
+        if len(content) > 2000:
+            content = content[:2000] + "\n\n...（内容过长，已截断）\n\n完整报告请查看附件或访问服务器下载。"
+        
+        payload = {
+            "msg_type": "text",
+            "content": {
+                "text": f"📊 课程学习报告已生成\n\n{content}"
+            }
+        }
+        
+        resp = requests.post(feishu_webhook, json=payload, timeout=10)
+        if resp.status_code == 200:
+            print("✅ 已发送到飞书")
+        else:
+            print(f"⚠️ 飞书发送失败: {resp.status_code} {resp.text}")
+    
+    except Exception as e:
+        print(f"⚠️ 飞书发送异常: {e}")
 
 
 # ── 路由 ──
@@ -370,6 +600,13 @@ def submit_collection():
 
     # 调B站API获取视频信息
     try:
+        import os
+        proxy_url = os.environ.get("HTTPS_PROXY") or os.environ.get("HTTP_PROXY") or ""
+        if proxy_url:
+            from urllib.request import ProxyHandler, build_opener, install_opener
+            proxy_url = proxy_url.rstrip("/")
+            install_opener(build_opener(ProxyHandler({"http": proxy_url, "https": proxy_url})))
+
         url = f"https://api.bilibili.com/x/web-interface/view?bvid={bv}"
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
         resp = urllib.request.urlopen(req, timeout=15)
@@ -538,6 +775,175 @@ def update_config():
         {"MAX_CONCURRENT", "OUTPUT_DIR"} & set(updates)
     )
     return jsonify(payload)
+
+
+# ────────────────────────────────────────────
+# LLM 多配置管理（ChatBox 风格）
+# ────────────────────────────────────────────
+
+import time as _time
+
+LLM_PROFILES_FILE = BASE_DIR / "llm_profiles.json"
+
+
+def _load_llm_profiles() -> dict:
+    if not LLM_PROFILES_FILE.exists():
+        return {"profiles": [], "active": None}
+    try:
+        data = json.loads(LLM_PROFILES_FILE.read_text(encoding="utf-8"))
+        if "profiles" not in data:
+            data = {"profiles": [data] if isinstance(data, dict) and "url" in data else [], "active": None}
+        return data
+    except Exception:
+        return {"profiles": [], "active": None}
+
+
+def _save_llm_profiles(data: dict):
+    LLM_PROFILES_FILE.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _get_active_llm_profile() -> dict | None:
+    data = _load_llm_profiles()
+    active_id = data.get("active")
+    for p in data.get("profiles", []):
+        if p.get("id") == active_id:
+            return p
+    # 自动选第一个
+    if data.get("profiles"):
+        data["active"] = data["profiles"][0]["id"]
+        _save_llm_profiles(data)
+        return data["profiles"][0]
+    return None
+
+
+@app.route("/api/llm-profiles")
+def get_llm_profiles():
+    """返回所有 LLM 配置及当前激活的 ID"""
+    data = _load_llm_profiles()
+    return jsonify({"profiles": data.get("profiles", []), "active_id": data.get("active")})
+
+
+@app.route("/api/llm-profiles", methods=["POST"])
+def save_llm_profile():
+    """添加或更新一个 LLM 配置"""
+    body = request.get_json(silent=True) or {}
+    name = (body.get("name") or "").strip()
+    url = (body.get("url") or "").strip()
+    key = (body.get("key") or "").strip()
+    model = (body.get("model") or "").strip()
+    provider = (body.get("provider") or "custom").strip()
+    pid = (body.get("id") or "").strip()
+
+    if not name or not url or not key:
+        return jsonify({"error": "名称、URL、Key 都不能为空"}), 400
+
+    data = _load_llm_profiles()
+
+    if pid:
+        # 更新
+        for i, p in enumerate(data["profiles"]):
+            if p.get("id") == pid:
+                data["profiles"][i].update({
+                    "name": name, "url": url, "key": key, "model": model,
+                    "provider": provider, "updated_at": _time.time(),
+                })
+                break
+        else:
+            return jsonify({"error": "找不到要更新的配置"}), 404
+    else:
+        # 新增
+        new_p = {
+            "id": f"{_time.time():.0f}_{os.urandom(3).hex()}",
+            "name": name, "url": url, "key": key, "model": model,
+            "provider": provider,
+            "created_at": _time.time(), "updated_at": _time.time(),
+        }
+        data["profiles"].append(new_p)
+        if not data.get("active"):
+            data["active"] = new_p["id"]
+
+    _save_llm_profiles(data)
+    return jsonify({"saved": True, "profile_id": pid or new_p["id"]})
+
+
+@app.route("/api/llm-profiles/<pid>", methods=["DELETE"])
+def delete_llm_profile(pid: str):
+    """删除指定配置"""
+    data = _load_llm_profiles()
+    before = len(data.get("profiles", []))
+    data["profiles"] = [p for p in data.get("profiles", []) if p.get("id") != pid]
+    if len(data["profiles"]) == before:
+        return jsonify({"error": "找不到该配置"}), 404
+    if data.get("active") == pid:
+        data["active"] = data["profiles"][0]["id"] if data["profiles"] else None
+    _save_llm_profiles(data)
+    return jsonify({"deleted": True})
+
+
+@app.route("/api/llm-profiles/activate/<pid>", methods=["POST"])
+def activate_llm_profile(pid: str):
+    """切换当前使用的 LLM 配置"""
+    data = _load_llm_profiles()
+    found = any(p.get("id") == pid for p in data.get("profiles", []))
+    if not found:
+        return jsonify({"error": "找不到该配置"}), 404
+    data["active"] = pid
+    _save_llm_profiles(data)
+
+    # 同步写入 .env（供 summarizer 使用）
+    active = next((p for p in data["profiles"] if p.get("id") == pid), None)
+    if active:
+        updates = {
+            "LLM_API_URL": active["url"],
+            "LLM_MODEL": active.get("model", ""),
+            "LLM_API_KEY": active["key"],
+        }
+        _update_env_file(updates)
+
+    return jsonify({"activated": True})
+
+
+@app.route("/api/llm-profiles/fetch-models", methods=["POST"])
+def fetch_llm_models():
+    """用给定的 URL 和 Key 获取可用模型列表"""
+    import urllib.request
+    import urllib.error
+
+    body = request.get_json(silent=True) or {}
+    url = (body.get("api_url") or "").strip().rstrip("/")
+    key = (body.get("api_key") or "").strip()
+
+    if not url or not key:
+        return jsonify({"error": "需要提供 api_url 和 api_key"}), 400
+
+    models_url = f"{url}/models"
+    req = urllib.request.Request(models_url, headers={
+        "Authorization": f"Bearer {key}",
+        "User-Agent": "CourseAnalyzer/2.0",
+    })
+
+    start = _time.monotonic()
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            code = resp.getcode()
+            raw = json.loads(resp.read())
+            ms = raw.get("data", [])
+            models = []
+            for m in ms:
+                mid = m.get("id") if isinstance(m, dict) else m
+                if mid and isinstance(mid, str):
+                    models.append(mid)
+            models.sort(key=str.lower)
+            elapsed_ms = round((_time.monotonic() - start) * 1000)
+            return jsonify({
+                "models": models,
+                "count": len(models),
+                "ms": elapsed_ms,
+            })
+    except urllib.error.HTTPError as e:
+        return jsonify({"error": f"HTTP {e.code}：{e.reason}"}), e.code
+    except Exception as e:
+        return jsonify({"error": str(e)}), 502
 
 
 @app.route("/api/download/<path:filename>")

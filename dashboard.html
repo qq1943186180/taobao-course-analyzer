@@ -523,24 +523,27 @@ function renderCourses(files,tasks){
   var valid=files.filter(function(f){return!f.name.includes('摘要解析失败')});
   document.getElementById('coursesN').textContent=valid.length+' 门课程';
   var h='';
-  if(tasks&&tasks.length){
-    for(var t=0;t<tasks.length;t++){var tk=tasks[t];var pct=tk.progress||10;
-      var isF=tk.stage==='failed',isR=tk.stage==='retrying';
-      var bc=isF?'rgba(239,68,68,.15)':'rgba(124,108,240,.15)';
-      h+='<div class="cc" style="border-color:'+bc+'">';
-      if(isF){
-        h+='<div class="cc-h"><div class="cc-t">'+esc(tk.title||tk.task_id||'')+'</div><span class="badge b-err">失败</span></div>';
-        if(tk.error)h+='<div style="color:var(--red);font-size:11px;margin:3px 0;opacity:.7">'+esc(tk.error)+'</div>';
-        h+='<div class="cc-m"><span>重试 '+tk.retries+'/'+(tk.max_retries||3)+' 次</span></div>';
-        if(tk.retries<(tk.max_retries||3))h+='<button onclick="retryTask(\''+esc(tk.task_id).replace(/'/g,"\\'")+'\')" style="margin-top:6px;padding:4px 12px;border-radius:6px;background:var(--accent);color:#fff;border:none;font-size:11px;cursor:pointer">重试</button>';
-      }else{
-        h+='<div class="cc-h"><div class="cc-t">'+esc(tk.title||tk.task_id||'')+'</div><span class="badge b-run">'+(isR?'重试中':pct+'%')+'</span></div>';
-        h+='<div style="background:rgba(0,0,0,.04);border-radius:3px;height:4px;margin:6px 0;overflow:hidden"><div style="height:100%;border-radius:3px;width:'+pct+'%;background:linear-gradient(90deg,var(--accent),var(--accent3));transition:width .8s"></div></div>';
-        h+='<div class="cc-m"><span>'+esc(tk.message||'处理中...')+'</span></div>';
-      }
-      h+='</div>';
+
+  // 1. 先显示进行中/失败的任务（如果有）
+  var activeTasks=(tasks||[]).filter(function(t){return t.stage!=='completed'&&t.stage!=='irrelevant'});
+  for(var t=0;t<activeTasks.length;t++){var tk=activeTasks[t];var pct=tk.progress||10;
+    var isF=tk.stage==='failed',isR=tk.stage==='retrying';
+    var bc=isF?'rgba(239,68,68,.15)':'rgba(124,108,240,.15)';
+    h+='<div class="cc" style="border-color:'+bc+'">';
+    if(isF){
+      h+='<div class="cc-h"><div class="cc-t">'+esc(tk.title||tk.task_id||'')+'</div><span class="badge b-err">失败</span></div>';
+      if(tk.error)h+='<div style="color:var(--red);font-size:11px;margin:3px 0;opacity:.7">'+esc(tk.error)+'</div>';
+      h+='<div class="cc-m"><span>重试 '+tk.retries+'/'+(tk.max_retries||3)+' 次</span></div>';
+      if(tk.retries<(tk.max_retries||3))h+='<button onclick="retryTask(\''+esc(tk.task_id).replace(/'/g,"\\'")+'\')" style="margin-top:6px;padding:4px 12px;border-radius:6px;background:var(--accent);color:#fff;border:none;font-size:11px;cursor:pointer">重试</button>';
+    }else{
+      h+='<div class="cc-h"><div class="cc-t">'+esc(tk.title||tk.task_id||'')+'</div><span class="badge b-run">'+(isR?'重试中':pct+'%')+'</span></div>';
+      h+='<div style="background:rgba(0,0,0,.04);border-radius:3px;height:4px;margin:6px 0;overflow:hidden"><div style="height:100%;border-radius:3px;width:'+pct+'%;background:linear-gradient(90deg,var(--accent),var(--accent3));transition:width .8s"></div></div>';
+      h+='<div class="cc-m"><span>'+esc(tk.message||'处理中...')+'</span></div>';
     }
+    h+='</div>';
   }
+
+  // 2. 再显示已完成课程（分页）
   var pages=Math.ceil(valid.length/PER)||1;if(ccPage>pages)ccPage=pages;
   var start=(ccPage-1)*PER,end=Math.min(start+PER,valid.length);
   for(var i=start;i<end;i++){var f=valid[i];var cat=catOf(f.name);var ci=CATS[cat]||CATS['运营'];

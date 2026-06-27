@@ -1,29 +1,20 @@
 {
   "asr": {
-    "provider": "dual",
-    "providers": {
-      "siliconflow": {
-        "api_url": "https://api.siliconflow.cn/v1",
-        "api_keys": [],
-        "model": "FunAudioLLM/SenseVoiceSmall",
-        "chunk_duration": 1800
-      },
-      "mimo": {
-        "api_url": "https://token-plan-cn.xiaomimimo.com/v1",
-        "api_keys": [],
-        "model": "mimo-v2.5-asr",
-        "chunk_duration": 120
-      }
-    }
+    "provider": "mimo",
+    "api_url": "https://token-plan-cn.xiaomimimo.com/v1",
+    "api_key": "YOUR_MIMO_ASR_API_KEY",
+    "model": "mimo-v2.5-asr",
+    "chunk_duration": 300
   },
   "llm": {
     "provider": "openai_compatible",
     "api_url": "https://token-plan-cn.xiaomimimo.com/v1",
-    "api_key": "",
+    "api_key": "YOUR_MIMO_LLM_API_KEY",
     "model": "mimo-v2.5-pro",
     "chunk_target_chars": 2200
   },
   "output_dir": "./output",
   "language": "zh",
-  "max_concurrent": 2
+  "max_concurrent": 2,
+  "use_llm": false
 }
